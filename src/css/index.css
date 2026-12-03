@@ -1,0 +1,209 @@
+:root {
+  --text: #6b6375;
+  --text-h: #08060d;
+  --bg: #fff;
+  --border: #e5e4e7;
+  --code-bg: #f4f3ec;
+  --accent: #aa3bff;
+  --accent-bg: rgba(170, 59, 255, 0.1);
+  --accent-border: rgba(170, 59, 255, 0.5);
+  --social-bg: rgba(244, 243, 236, 0.5);
+  --shadow:
+    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+
+  /* ฟอนต์ของหน้าเว็บ — ใช้ฟอนต์ของระบบปฏิบัติการ (Windows ได้ Segoe UI, แมคได้ San Francisco)
+     อ่านง่าย คมทุกขนาด และไม่ต้องรอโหลดไฟล์ฟอนต์จากเน็ต
+
+     ไม่เกี่ยวกับ "ตัวเอกสาร" — หน้ากระดาษแบบฟอร์ม (.paper-page ใน paper.css),
+     ตัวแสดง .docx สำรอง (.docx-page-view ใน chat.css) และตัวแก้ไข Word
+     ยังใช้ตระกูลสารบรรณตามไฟล์ต้นฉบับ ห้ามเปลี่ยนเป็นฟอนต์ของหน้าเว็บ
+     ไม่งั้นความกว้างตัวอักษรเพี้ยนจาก Word แล้วบรรทัด/จำนวนหน้าไม่ตรงต้นฉบับ
+
+     แก้ที่นี่แล้วต้องแก้ font-family ใน <style> ของ index.html ด้วย (ใช้ก่อน CSS โหลดเสร็จ) */
+  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+          'Helvetica Neue', Arial, sans-serif;
+  --heading: var(--sans);
+  --mono: ui-monospace, Consolas, monospace;
+
+  /* ต้องเป็นตัวเลขไม่มีหน่วย ถ้าใช้ % ค่าจะถูกคำนวณครั้งเดียวแล้วส่งต่อเป็น px ตายตัว
+     ทำให้หัวข้อตัวใหญ่ได้กรอบบรรทัดเท่าตัวอักษร 18px จนสระไทยด้านบนโดนตัด */
+  font: 18px/1.45 var(--sans);
+  letter-spacing: 0.18px;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  @media (max-width: 1024px) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #9ca3af;
+    --text-h: #f3f4f6;
+    --bg: #16171d;
+    --border: #2e303a;
+    --code-bg: #1f2028;
+    --accent: #c084fc;
+    --accent-bg: rgba(192, 132, 252, 0.15);
+    --accent-border: rgba(192, 132, 252, 0.5);
+    --social-bg: rgba(47, 48, 58, 0.5);
+    --shadow:
+      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+  }
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #0d0d0d;
+  overflow: hidden;
+  height: 100vh;
+}
+
+body.light-mode {
+  background-color: #f7f7f8 !important;
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
+body.light-mode img,
+body.light-mode video,
+body.light-mode .user-avatar,
+body.light-mode .ai-avatar {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* หน้ากระดาษฟอร์มต้องไม่โดน invert — ไม่งั้นตัวอักษร/ตารางจะเพี้ยนเป็นสีแดง-ดำ */
+body.light-mode .paper-scroll,
+body.light-mode .docx-page-view,
+body.light-mode .pdf-viewer-container {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+#root {
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2 {
+  font-family: var(--heading);
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+/* ป้ายชนิดไฟล์ใน SVG ต้องระบุฟอนต์เอง เพราะ SVG ไม่สืบทอดมาให้ */
+.file-type-label {
+  font-family: var(--sans);
+}
+
+h1 {
+  font-size: 56px;
+  letter-spacing: -1.68px;
+  margin: 32px 0;
+  @media (max-width: 1024px) {
+    font-size: 36px;
+    margin: 20px 0;
+  }
+}
+h2 {
+  font-size: 24px;
+  line-height: 118%;
+  letter-spacing: -0.24px;
+  margin: 0 0 8px;
+  @media (max-width: 1024px) {
+    font-size: 20px;
+  }
+}
+p {
+  margin: 0;
+}
+
+code,
+.counter {
+  font-family: var(--mono);
+  display: inline-flex;
+  border-radius: 4px;
+  color: var(--text-h);
+}
+
+code {
+  font-size: 15px;
+  line-height: 135%;
+  padding: 4px 8px;
+  background: var(--code-bg);
+}
+
+/* ---- ฟอนต์ตระกูลสารบรรณที่เอกสารราชการเรียกใช้ ----
+
+   แบบฟอร์ม สวพ. ตั้งฟอนต์ไว้เป็น TH SarabunIT๙ หรือ TH Sarabun New ซึ่งเป็นฟอนต์คนละชื่อกับ
+   TH SarabunPSK ที่เว็บแนบมาด้วย ถ้าไม่ประกาศไว้ เบราว์เซอร์จะตกไปใช้ฟอนต์ระบบที่กว้างกว่าราว 1.5 เท่า
+   แล้วตัวแก้ไข Word ในเว็บจะตัดบรรทัดไม่ตรงกับ Word จริง (เช่น "จำนวน ๑ ฉบับ" หล่นไปอีกบรรทัด)
+
+   local() ให้ใช้ฟอนต์ตัวจริงบนเครื่องผู้ใช้ก่อนถ้ามี (ตรงกับ Word ที่สุด)
+   ไม่มีค่อยใช้ TH SarabunPSK ที่แนบมา ซึ่งความกว้างตัวอักษรใกล้เคียงกันมาก */
+
+/* ไฟล์ฟอนต์หลักของทั้งเว็บ — paper.css ก็ประกาศไว้เหมือนกัน แต่ถูกโหลดเฉพาะหน้าที่มี
+   หน้ากระดาษ ส่วนหน้าแรก/หน้าเข้าสู่ระบบไม่ได้โหลด จึงต้องประกาศที่นี่ด้วย */
+@font-face {
+  font-family: 'TH SarabunPSK';
+  src: local('TH SarabunPSK'),
+       url('/aimentor/fonts/th-sarabun-psk/THSarabunPSK.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'TH SarabunPSK';
+  src: local('TH SarabunPSK Bold'),
+       url('/aimentor/fonts/th-sarabun-psk/THSarabunPSK-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'TH SarabunIT๙';
+  src: local('TH SarabunIT๙'), local('TH SarabunIT9'), local('TH SarabunPSK'),
+       url('/aimentor/fonts/th-sarabun-psk/THSarabunPSK.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'TH SarabunIT๙';
+  src: local('TH SarabunIT๙ Bold'), local('TH SarabunIT9 Bold'), local('TH SarabunPSK Bold'),
+       url('/aimentor/fonts/th-sarabun-psk/THSarabunPSK-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'TH Sarabun New';
+  src: local('TH Sarabun New'), local('TH SarabunPSK'),
+       url('/aimentor/fonts/th-sarabun-psk/THSarabunPSK.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'TH Sarabun New';
+  src: local('TH Sarabun New Bold'), local('TH SarabunPSK Bold'),
+       url('/aimentor/fonts/th-sarabun-psk/THSarabunPSK-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

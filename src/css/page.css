@@ -1,0 +1,932 @@
+/* ---- โครงร่วมของหน้า Settings และ Help ---- */
+/* สองหน้านี้อยู่ใน ChatLayout ซึ่ง .chat-body ตั้ง overflow ไว้ จึงต้องเลื่อนเอง */
+
+.page-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.page-container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 36px 24px 64px;
+  box-sizing: border-box;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.page-header-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: rgba(25, 195, 125, 0.12);
+  color: #19c37d;
+}
+
+.page-title {
+  margin: 0 0 2px 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.page-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: #8e8e8f;
+}
+
+/* ---- Settings ---- */
+.settings-card {
+  margin-bottom: 16px;
+  padding: 24px;
+  background: #171717;
+  border: 1px solid #2e303a;
+  border-radius: 14px;
+}
+
+.settings-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #ececec;
+}
+
+.settings-title-icon {
+  display: flex;
+  align-items: center;
+  color: #19c37d;
+}
+
+.settings-placeholder {
+  padding: 14px 0;
+  font-size: 13px;
+  color: #8e8e8f;
+}
+
+.settings-footnote {
+  margin: 14px 0 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #6e6e70;
+}
+
+/* ---- กล่องตัวเลขการใช้ token ---- */
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 18px 0 4px;
+}
+
+.usage-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px;
+  background: #212121;
+  border: 1px solid #2e303a;
+  border-radius: 10px;
+}
+
+.usage-label {
+  font-size: 12px;
+  color: #8e8e8f;
+}
+
+.usage-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #19c37d;
+}
+
+.usage-sub {
+  font-size: 12px;
+  color: #8e8e8f;
+}
+
+.settings-info-note {
+  margin-left: 10px;
+  font-size: 12px;
+  color: #6e6e70;
+}
+
+/* ---- โควตาค่า AI ต่อคน ---- */
+.budget-panel {
+  margin: 18px 0 4px;
+  padding: 18px;
+  background: #212121;
+  border: 1px solid #2e303a;
+  border-radius: 12px;
+}
+
+.budget-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.budget-label {
+  font-size: 13px;
+  color: #b4b4b4;
+}
+
+.budget-figure {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ececec;
+}
+
+.budget-figure small {
+  font-size: 12px;
+  font-weight: 400;
+  color: #8e8e8f;
+}
+
+.budget-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: #171717;
+  overflow: hidden;
+}
+
+.budget-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: #19c37d;
+  transition: width 0.3s;
+}
+
+.budget-bar-fill.warning {
+  background: #f5a524;
+}
+
+.budget-bar-fill.depleted {
+  background: #f87171;
+}
+
+.budget-note {
+  margin: 12px 0 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #8e8e8f;
+}
+
+.budget-note strong {
+  color: #ececec;
+}
+
+.budget-note.depleted {
+  color: #f87171;
+}
+
+.settings-card-desc {
+  margin: 0 0 18px 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #8e8e8f;
+}
+
+.settings-info {
+  margin: 12px 0 0 0;
+}
+
+.settings-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid #232323;
+}
+
+.settings-info-row dt {
+  font-size: 13px;
+  color: #8e8e8f;
+}
+
+.settings-info-row dd {
+  margin: 0;
+  font-size: 14px;
+  color: #ececec;
+  word-break: break-all;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-label {
+  font-size: 13px;
+  color: #b4b4b4;
+}
+
+.settings-input {
+  background-color: #212121;
+  border: 1px solid #2e303a;
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: #ececec;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s;
+}
+
+.settings-input:focus {
+  border-color: #19c37d;
+}
+
+.settings-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.settings-alert.error {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #f87171;
+}
+
+.settings-alert.success {
+  background: rgba(25, 195, 125, 0.1);
+  border: 1px solid rgba(25, 195, 125, 0.35);
+  color: #19c37d;
+}
+
+.settings-alert-icon {
+  display: flex;
+  align-items: center;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-pill-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-danger-outline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-radius: 20px;
+  color: #f87171;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-danger-outline:hover {
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+/* ---- Help ---- */
+.help-section {
+  margin-bottom: 32px;
+}
+
+.help-section-title {
+  margin: 0 0 14px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #ececec;
+}
+
+.help-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  background: #171717;
+  border: 1px solid #2e303a;
+  border-radius: 12px;
+}
+
+.help-step-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(25, 195, 125, 0.1);
+  color: #19c37d;
+}
+
+.help-step-body {
+  min-width: 0;
+}
+
+.help-step-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ececec;
+}
+
+.help-step-no {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #2e303a;
+  color: #b4b4b4;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.help-step-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #8e8e8f;
+}
+
+.help-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help-faq {
+  background: #171717;
+  border: 1px solid #2e303a;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+
+.help-faq.open {
+  border-color: rgba(25, 195, 125, 0.35);
+}
+
+.help-faq-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 15px 18px;
+  background: transparent;
+  border: none;
+  color: #ececec;
+  font-size: 14px;
+  font-weight: 400;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.help-faq-question:hover {
+  background-color: #1c1c1c;
+}
+
+.help-faq-toggle {
+  flex-shrink: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: #19c37d;
+}
+
+.help-faq-answer {
+  margin: 0;
+  padding: 0 18px 16px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #8e8e8f;
+}
+
+.help-tips {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.help-tip {
+  font-size: 13px;
+  line-height: 1.75;
+  color: #b4b4b4;
+}
+
+.help-tip::marker {
+  color: #19c37d;
+}
+
+.help-note {
+  padding: 18px 20px;
+  background: rgba(245, 165, 36, 0.07);
+  border: 1px solid rgba(245, 165, 36, 0.3);
+  border-radius: 12px;
+}
+
+.help-note strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: #f5a524;
+}
+
+.help-note p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #b4b4b4;
+}
+
+@media (max-width: 640px) {
+  .page-container {
+    padding: 24px 18px 48px;
+  }
+
+  .settings-info-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
+/* ---- Popup Modal Overlay Styles (Center Dialog like Claude Settings) ---- */
+.modal-backdrop.center-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(6px);
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  animation: fadeIn 0.2s ease;
+}
+
+.help-modal-content,
+.settings-modal-content {
+  width: 780px;
+  max-width: 92vw;
+  height: 80vh;
+  max-height: 680px;
+  display: flex;
+  flex-direction: column;
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  padding: 0;
+  animation: popScale 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes popScale {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.settings-modal-body,
+.help-modal-body {
+  padding: 24px 28px 40px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modal-header {
+  padding: 24px 28px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #171717;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.modal-close-btn {
+  background: transparent;
+  border: none;
+  color: #8e8e93;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.modal-close-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+/* ---- Claude.ai Style 2-Column Settings Dialog Layout ---- */
+.claude-settings-dialog {
+  width: 860px;
+  max-width: 94vw;
+  height: 82vh;
+  max-height: 680px;
+  display: flex;
+  flex-direction: row;
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  animation: popScale 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.claude-settings-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: #121214;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.claude-settings-sidebar-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-placeholder-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 13px;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.claude-settings-search {
+  width: 100%;
+  padding: 7px 10px 7px 32px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 13px;
+  outline: none;
+}
+
+.claude-settings-nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.claude-nav-group-label {
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #71717a;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.claude-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: #a1a1aa;
+  font-size: 13.5px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.claude-nav-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+}
+
+.claude-nav-item.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-weight: 400;
+}
+
+.claude-nav-icon {
+  font-size: 14px;
+}
+
+.claude-settings-main {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: #18181b;
+  overflow: hidden;
+}
+
+.claude-close-btn {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  background: transparent;
+  border: none;
+  color: #a1a1aa;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  transition: all 0.2s ease;
+}
+
+.claude-close-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.claude-settings-content-body {
+  padding: 36px 40px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.claude-pane-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 24px 0;
+}
+
+.claude-profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* หัวข้อกับคำอธิบายต้องวางซ้อนกันเป็นสองบรรทัด ถ้าไม่กำหนดจะไหลไปต่อกันในบรรทัดเดียว */
+.claude-avatar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.claude-avatar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 14px;
+  color: #e4e4e7;
+}
+
+.claude-user-avatar-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #27272a;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 400;
+  color: #ffffff;
+}
+
+.claude-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.claude-field-group label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #a1a1aa;
+}
+
+.claude-input {
+  width: 100%;
+  padding: 10px 14px;
+  background: #27272a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.claude-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  background: #27272a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #e4e4e7;
+  font-size: 13.5px;
+  outline: none;
+  resize: vertical;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.claude-field-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.claude-field-desc {
+  font-size: 12.5px;
+  color: #8e8e93;
+}
+
+/* คำอธิบายใต้ช่องกรอก ใช้ตอนบอกว่าทำไมข้อมูลช่องนั้นถึงยังว่างอยู่ */
+.claude-field-hint {
+  font-size: 12px;
+  color: #8e8e93;
+  margin-top: 6px;
+  display: block;
+}
+
+.claude-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 10px 0;
+}
+
+.claude-subhead {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 14px 0;
+}
+
+.claude-pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+
+.claude-theme-selector {
+  display: inline-flex;
+  padding: 3px;
+  background: #27272a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+}
+
+.theme-btn {
+  padding: 6px 14px;
+  background: transparent;
+  border: none;
+  border-radius: 9999px;
+  color: #8e8e93;
+  font-size: 12.5px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.theme-btn.active {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  font-weight: 400;
+}
+
+.claude-select {
+  padding: 8px 14px;
+  background: #27272a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 13.5px;
+  outline: none;
+  cursor: pointer;
+}
+
+.claude-input.readonly {
+  background: rgba(255, 255, 255, 0.04);
+  color: #8e8e93;
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.claude-account-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 16px;
+  background: rgba(25, 195, 125, 0.12);
+  border: 1px solid rgba(25, 195, 125, 0.3);
+  border-radius: 10px;
+  color: #19c37d;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.settings-btn-row {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.settings-submit-btn-emerald {
+  padding: 10px 24px;
+  background: #19c37d;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 14px rgba(25, 195, 125, 0.25);
+}
+
+.settings-submit-btn-emerald:hover {
+  background: #14a368;
+  transform: translateY(-1px);
+}
+
+.settings-submit-btn-emerald:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}

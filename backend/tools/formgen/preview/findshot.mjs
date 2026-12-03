@@ -1,0 +1,12 @@
+import { chromium } from 'playwright'
+const b = await chromium.launch()
+const p = await b.newPage({ viewport: { width: 1200, height: 1400 }, deviceScaleFactor: 2 })
+await p.goto(`http://localhost:5173/aimentor/preview.html?form=${process.argv[2]}&raw=1`, { waitUntil: 'networkidle' })
+await p.waitForTimeout(3500)
+const el = p.locator('p', { hasText: /แผนการใช้จ่ายงบประมาณ/ }).first()
+await el.scrollIntoViewIfNeeded()
+await p.waitForTimeout(500)
+const box = await el.boundingBox()
+console.log('ช่องกรอกในตารางทั้งหน้า:', await p.locator('.gen-cell input').count())
+await p.screenshot({ path: process.argv[3], clip: { x: Math.max(0, box.x - 20), y: box.y - 10, width: 900, height: 460 } })
+await b.close()

@@ -1,0 +1,49 @@
+# dependencies
+node_modules/
+backend/venv/
+backend/.venv/
+backend/vendor/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.Python
+
+# build / cache
+dist/
+build/
+.vite/
+*.tsbuildinfo
+.cache/
+logs/
+*.log
+
+# env & secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!**/.env.example
+*.pem
+*.key
+.jwt_secret
+**/.jwt_secret
+credentials*.json
+**/secrets*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# runtime uploads / local data
+backend/uploads/
+backend/tools/formgen/cache/
+*.sqlite
+*.db
+
+# binaries / local tools
+nssm.exe
+fix-venv.ps1

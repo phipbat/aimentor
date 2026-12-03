@@ -1,0 +1,1113 @@
+﻿/* หน้ากระดาษราชการบนเว็บ — ใช้กับแบบฟอร์มที่เขียนหน้าไว้เองเป็น HTML
+   ขนาดทุกอย่างวัดจากไฟล์ .docx ของ สวพ. โดยตรง ไม่ใช่กะเอา
+   แพทเทิร์นจัดหน้า (ฟอนต์ / meta / เนื้อ / ลงนาม) ตาม ethics memos */
+
+@font-face {
+  font-family: 'TH SarabunPSK';
+  src: local('TH SarabunPSK'),
+       url('/aimentor/fonts/th-sarabun-psk/THSarabunPSK.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'TH SarabunPSK';
+  src: local('TH SarabunPSK Bold'),
+       url('/aimentor/fonts/th-sarabun-psk/THSarabunPSK-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+.paper-scroll {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background: #525659;
+  padding: 16px 0 40px;
+}
+
+.paper-zoom {
+  transform: scale(var(--paper-scale, 1));
+  transform-origin: top center;
+}
+
+/* ขนาดกระดาษกับระยะขอบไม่เท่ากันทุกใบ ต้นฉบับบางใบเป็น A4 บางใบเป็น Letter
+   และตั้งขอบไว้คนละค่า จึงรับค่าผ่านตัวแปรให้แต่ละฟอร์มกำหนดเองได้
+   ค่าตั้งต้นคือของ สวพ.05 (A4 ขอบ บน 1.5cm ล่าง/ซ้าย/ขวา 2.54cm) */
+.paper-page {
+  width: var(--paper-w, 210mm);
+  min-height: var(--paper-h, 297mm);
+  margin: 0 auto 16px;
+  padding: var(--paper-mt, 1.5cm) var(--paper-mr, 2.54cm)
+           var(--paper-mb, 2.54cm) var(--paper-ml, 2.54cm);
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+  /* --doc-font มาจากแผงจัดรูปแบบ (applyLayout.ts) ไม่ได้ตั้งก็ใช้ฟอนต์ตามต้นฉบับ */
+  font-family: var(--doc-font, 'TH SarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif);
+  font-size: var(--paper-fs, 16pt);
+  font-weight: 400;
+  /* ระยะบรรทัดเดี่ยวของ Word = ความสูงธรรมชาติของฟอนต์ ไม่ใช่ 1.0
+     TH SarabunPSK: (ascender 844 + descender 457 + lineGap 30) / 1000 = 1.331
+     ค่านี้อ่านจากตาราง hhea ของไฟล์ .ttf ห้ามกะเอา */
+  --paper-line: 1.331;
+  /* ลวดลายจุดของเส้นกรอกข้อมูล ใช้ร่วมกันทุกช่อง ทั้งช่องบรรทัดเดียวและพื้นที่เขียนยาว
+     ถ้าวาดคนละวิธี (เส้นขอบ dotted กับลวดลายพื้นหลัง) ความถี่และความหนาของจุดจะไม่เท่ากัน
+     บนจอพอดูออกยาก แต่ตอนพิมพ์เป็น PDF จะเห็นชัดว่าเป็นเส้นคนละแบบ */
+  /* เส้นกรอกข้อมูลเป็นเส้นจุดแบบเดียวกันหมด ทั้งช่องบรรทัดเดียวและพื้นที่เขียนยาว
+     ตรงกับจุดไข่ปลาในไฟล์ Word ต้นฉบับ ปรับความถี่/ความเข้มได้ที่ตัวแปรชุดนี้ที่เดียว */
+  /* จุดของฟอนต์ TH SarabunPSK ที่ 16pt คือเม็ด 1.47px ระยะเดิน 3.46px
+     แต่ลายพื้นหลังต้องใช้ระยะเป็นจำนวนเต็มพิกเซล ไม่งั้นตอนปูลายเบราว์เซอร์ปัดเศษไม่เท่ากัน
+     จุดจะเกาะกันเป็นขีดบ้าง หายไปบ้าง เห็นชัดมากตอนพิมพ์ (ลอง 3.46px แล้วออกมาเป็นเส้นประ)
+     จึงใช้ 3px กับเม็ด 1.5px ซึ่งปูลายได้คมสม่ำเสมอ
+     สีเป็นเทาเข้ม ไม่ใช่ดำเต็ม — ลองดำเต็มแล้วเส้นดูหนาเกินจนแย่งสายตาไปจากตัวหนังสือ
+     ค่าชุดนี้ใช้กับเส้นทุกเส้นในเอกสาร ไม่ปรับตามขนาดฟอนต์ของแต่ละบรรทัด */
+  --dot-pitch: 3px;
+  --dot-size: 0.75px;
+  --rule-color: #333;
+  --rule-color-soft: #999;
+  /* ระยะจากก้นกล่องบรรทัดขึ้นมาถึงเส้นฐานตัวอักษร
+     (line-height 1.331 − (half-leading 0.015 + ascender 0.844)) — วางเส้นให้ตรงกับที่เขียนจริง */
+  --rule-baseline: 0.42em;
+  --rule-line: radial-gradient(
+    circle at var(--dot-size) calc(100% - var(--dot-size)),
+    var(--rule-color) 0 var(--dot-size),
+    transparent var(--dot-size)
+  );
+  --rule-line-soft: radial-gradient(
+    circle at var(--dot-size) calc(100% - var(--dot-size)),
+    var(--rule-color-soft) 0 var(--dot-size),
+    transparent var(--dot-size)
+  );
+  line-height: var(--paper-line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  /* กันเนื้อหาล้นขอบกระดาษ — Word ก็ตัดที่ขอบแผ่นเหมือนกัน
+     กล่องลงนามท้ายหนังสือราชการยื่นเลยขอบล่างเป็นปกติ ทั้งใน Word และที่นี่ */
+  overflow: hidden;
+}
+.paper-page,
+.paper-page * {
+  font-family: var(--doc-font, 'TH SarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif) !important;
+  letter-spacing: 0 !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  font-synthesis: weight !important;
+}
+.paper-page table {
+  max-width: 100%;
+}
+
+/* ---- แผงจัดรูปแบบ (FormatPanel.tsx / applyLayout.ts) ---- */
+
+/* รูปแบบของข้อความที่ผู้ใช้กรอก ตัวเอียงต้องเปิดให้เบราว์เซอร์เอียงเอง
+   เพราะ TH SarabunPSK ที่เว็บโหลดไว้มีแค่ตัวปกติกับตัวหนา และกฎข้างบนปิดการเอียงเองไว้ */
+.fill-bold .paper-fill,
+.fill-bold .paper-area {
+  font-weight: 700 !important;
+}
+.fill-italic .paper-fill,
+.fill-italic .paper-area {
+  font-style: italic;
+  font-synthesis: weight style !important;
+}
+.fill-underline .paper-fill,
+.fill-underline .paper-area {
+  text-decoration: underline;
+}
+
+/* จุดขึ้นหน้าใหม่ที่ผู้ใช้เลือก — เส้นประพร้อมป้ายเหนือย่อหน้านั้น (ไม่พิมพ์ออกมา) */
+.gen-page > [data-user-break] {
+  position: relative;
+}
+.gen-page > [data-user-break]::after {
+  content: 'ขึ้นหน้าใหม่';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -0.25cm;
+  border-top: 2px dashed #19c37d;
+  color: #0f9f63;
+  font: 600 11px system-ui, sans-serif !important;
+  line-height: 1.6;
+  text-align: right;
+  pointer-events: none;
+}
+@media print {
+  .gen-page > [data-user-break]::after {
+    display: none;
+  }
+}
+
+/* โหมดเลือกจุดขึ้นหน้าใหม่: ชี้แล้วเห็นว่าจะกดโดนย่อหน้าไหน ช่องกรอกรับคลิกไม่ได้ชั่วคราว */
+.break-mode .gen-page > [data-pi] {
+  cursor: pointer;
+}
+.break-mode .gen-page > [data-pi]:hover {
+  outline: 2px dashed rgba(25, 195, 125, 0.75);
+  outline-offset: 2px;
+}
+.break-mode .gen-page input,
+.break-mode .gen-page textarea,
+.break-mode .gen-page label {
+  pointer-events: none;
+}
+/* text-indent เป็นค่าสืบทอด และ element ที่เป็น inline-block จะเอาไปใช้ซ้ำ
+   กับบรรทัดแรกของตัวเองอีกรอบ ทำให้ช่องกรอกทุกช่องในย่อหน้าที่เยื้อง
+   ถูกดันออกไปเท่ากับระยะเยื้องอีกหนึ่งเท่า (วัดได้ 3.77cm ทั้งที่ควรเป็น 2.50cm)
+   ต้องล้างที่ตัวลูกทุกตัวที่เป็น inline-block */
+.paper-page .paper-fill,
+.paper-page .paper-area,
+.paper-page .paper-tick,
+.paper-page .gen-p span {
+  text-indent: 0;
+}
+.paper-page .paper-fill {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.paper-title {
+  text-align: center;
+  font-size: 29pt;
+  font-weight: 700;
+  margin: 0 0 2pt;
+  padding: 0;
+  line-height: 1.1;
+}
+.paper-title.sm { font-size: 18pt; margin: 0; }
+
+/* แถวหัวบันทึกข้อความ — ป้าย 20pt ตัวหนา ค่ามีเส้นใต้แบบ memos */
+.paper-meta {
+  display: flex;
+  align-items: baseline;
+  margin: 0;
+  line-height: 1.15;
+  font-size: 16pt;
+  gap: 0;
+}
+.paper-meta .lbl {
+  font-size: 20pt;
+  font-weight: 700;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  margin-right: 0.45em;
+}
+.paper-meta .date-lbl {
+  font-size: 20pt;
+  font-weight: 700;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  margin: 0 0.45em 0 0.8em;
+}
+.paper-meta .val {
+  flex: 1 1 auto;
+  border-bottom: 1px solid #111;
+  min-height: 0;
+  padding: 0;
+  font-size: 16pt;
+  line-height: 1.15;
+}
+.paper-meta .date-val {
+  flex: 0 0 7.2cm;
+  border-bottom: 1px solid #111;
+  min-height: 0;
+  padding: 0;
+  font-size: 16pt;
+}
+.paper-meta .grow { flex: 1 1 auto; }
+.paper-meta .paper-fill {
+  border-bottom: 1px solid #111;
+}
+
+.paper-body {
+  text-align: justify;
+  text-justify: inter-character;
+  text-indent: 2.54cm;
+  margin: 6pt 0 0;
+  line-height: 1.15;
+  font-size: 16pt;
+}
+.paper-body.no-indent { text-indent: 0; }
+.paper-center { text-align: center; }
+.paper-right { text-align: right; }
+
+/* บล็อกลงนาม — กว้าง ~58% ชิดขวา จัดกึ่งกลาง แบบ ethics memos */
+.paper-sign {
+  margin: 28pt 0 0 auto;
+  width: 58%;
+  text-align: center;
+  line-height: 1.15;
+  font-size: 16pt;
+  padding-left: 0;
+}
+
+.paper-note {
+  font-size: 14pt;
+  line-height: 1.15;
+  margin: 6pt 0 0;
+}
+
+/* ช่องกรอก — สีตัวอักษรดำเหมือน Word ไม่ใช้สีฟ้า/แดงปนกัน */
+.paper-fill {
+  display: inline-block;
+  font: inherit;
+  font-size: inherit;
+  /* ต้องล็อกความสูงหนึ่งบรรทัดให้เท่าข้อความรอบข้าง ไม่งั้นเส้นใต้จะจมต่ำกว่าบรรทัดจริง
+     (เทียบกับ PDF ต้นฉบับแล้วเห็นชัด) — ความสูงจริงมาจาก JS ที่ยืดตามจำนวนบรรทัด
+     ดู PaperFill.tsx ส่วน min-height กันไม่ให้ต่ำกว่าหนึ่งบรรทัดตอนยังว่าง */
+  height: calc(var(--paper-line, 1.331) * 1em);
+  min-height: calc(var(--paper-line, 1.331) * 1em);
+  line-height: calc(var(--paper-line, 1.331) * 1em);
+  /* เป็น textarea แล้ว ต้องปิดที่จับย่อขยายกับแถบเลื่อน แล้วให้ตัดบรรทัดเองตามความกว้างช่อง */
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: #000;
+  background-color: transparent;
+  background-image: var(--rule-line);
+  /* จุดไข่ปลาต้องซ้ำทุกบรรทัด ไม่ใช่เส้นเดียวที่ก้นช่อง ไม่งั้นบรรทัดที่สองเป็นต้นไปจะลอยไม่มีเส้น */
+  background-size: var(--dot-pitch) calc(var(--paper-line, 1.331) * 1em);
+  background-repeat: repeat;
+  background-position: left calc(-1 * var(--rule-baseline));
+  border: none;
+  border-radius: 0;
+  padding: 0 2px;
+  /* ห้ามมี margin แนวนอน — ตัวคำนวณความกว้างช่อง (field_width ใน gen_forms.py)
+     นับแค่ความกว้างที่ประกาศไว้ ถ้ามี margin เพิ่มอีกช่องละ 2px บรรทัดที่มีสามช่อง
+     จะเกินพื้นที่พิมพ์ไปเฉียด ๆ แล้วตกบรรทัดใหม่ ทั้งที่ต้นฉบับอยู่บรรทัดเดียว */
+  margin: 0;
+  /* ห้ามรับ justify / ช่องไฟตัวอักษรจาก .paper-body — ภาษาไทยจะถ่างอักษรจนอ่านยาก */
+  text-align: left !important;
+  text-justify: auto;
+  letter-spacing: normal;
+  word-spacing: normal;
+  /* textarea ใช้ "ขอบล่างของกล่อง" เป็นเส้นฐาน ไม่ใช่เส้นฐานของตัวอักษรข้างในเหมือน input
+     ปล่อยไว้ช่องจะลอยสูงกว่าข้อความรอบข้างราวสิบพิกเซล ("2 ปี" ลอยเหนือคำว่า "ปี" ที่อยู่ข้าง ๆ)
+     จึงดันลงเท่าครึ่งช่องไฟบวกส่วนหางตัวอักษร เพื่อให้เส้นฐานมาตรงกัน
+     (ใช้เฉพาะตอนสูงหนึ่งบรรทัด — ดู .is-multiline ด้านล่าง) */
+  vertical-align: calc(-1 * ((var(--paper-line, 1.331) * 1em - 1em) / 2 + 0.31em));
+  box-sizing: border-box;
+}
+/* หลายบรรทัดแล้วต้องจัดขอบบน — ไม่งั้น vertical-align ติดลบจะยืดกล่องขึ้นทับข้อความด้านบน
+   แบบ Word คือดันเนื้อหาด้านล่างลง ไม่ดันขึ้น */
+.paper-fill.is-multiline {
+  vertical-align: top;
+  /* ย่อหน้าหลายบรรทัด — เก็บขึ้นบรรทัดและบรรทัดว่างจากเนื้อหา */
+  white-space: pre-wrap;
+  line-height: calc(var(--paper-line, 1.331) * 1em);
+  text-align: left !important;
+  text-justify: auto;
+  letter-spacing: normal;
+  word-spacing: normal;
+}
+.paper-fill:hover { background-color: rgba(0, 0, 0, 0.04); }
+.paper-fill:focus {
+  outline: none;
+  background-color: rgba(11, 87, 208, 0.06);
+  /* ช่องที่กำลังพิมพ์อยู่เปลี่ยนจากจุดเป็นเส้นทึบสีน้ำเงิน ให้รู้ว่าเคอร์เซอร์อยู่ช่องไหน */
+  /* เส้นทึบบาง ๆ ที่ฐานของ "ทุกบรรทัด" ไม่ใช่ทั้งกล่อง
+     ต้องวาดเป็นกระเบื้องสูงหนึ่งบรรทัดที่มีสีเฉพาะ 1px ล่างสุด แล้วปูซ้ำลงไป
+     (เคยตั้ง background-size: 100% 1px คู่กับ repeat-y ผลคือเส้นซ้ำทุก 1px กลายเป็นกล่องทึบ) */
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(100% - 1px),
+    #0b57d0 calc(100% - 1px)
+  );
+  background-size: 100% calc(var(--paper-line, 1.331) * 1em);
+  background-repeat: repeat-y;
+  background-position: left calc(-1 * var(--rule-baseline));
+}
+.paper-fill.left { text-align: left; }
+.paper-fill.grow { width: 100%; display: block; }
+
+@media print {
+  /* เอกสารทั้งใบเป็นแผ่นเดียวยาวต่อเนื่อง อ่านและกรอกบนจอสะดวกกว่าแบ่งหน้า
+     แต่ตอนพิมพ์ต้องกลับเป็นแผ่นเท่ากระดาษจริง จึงปล่อยให้เบราว์เซอร์ตัดหน้าเอง
+     ขอบซ้าย-ขวามาจาก padding ของ .paper-page อยู่แล้ว @page จึงไม่ตั้งซ้ำ
+     ไม่งั้นได้ขอบสองชั้นแล้วเนื้อหาล้นออกนอกแผ่น
+
+     ขอบบน-ล่างต่างออกไป padding มีแค่ที่หัวกับท้ายของแผ่นยาวแผ่นเดียว
+     แผ่นที่สองเป็นต้นไปจึงไม่มีขอบบนเลย ข้อความชิดขอบกระดาษ
+     (วัดจาก PDF จริง: หน้า 2 เริ่มห่างขอบบนราว 0.3cm) จึงให้ @page ใส่ขอบบน-ล่าง
+     ทุกแผ่น ยกเว้นขอบบนของแผ่นแรกที่ padding ของต้นฉบับทำหน้าที่แทนอยู่แล้ว */
+  @page { margin: 1.5cm 0; }
+  @page :first { margin-top: 0; }
+
+  /* พิมพ์เฉพาะเอกสาร — ตัดทุกอย่างที่ไม่ได้อยู่บนทางไปหากล่อง .print-target
+     (PaperFormViewer ติดป้ายนี้ให้ตอนกดพิมพ์) แถบซ้าย ห้องแชท หัวแผง แถบซูม
+     ต้องหายหมด ไม่งั้นได้ภาพหน้าจอทั้งแอปอัดลงกระดาษแผ่นเดียวแนวนอน
+
+     ใช้ display:none ไม่ใช่ visibility:hidden เพราะของที่แค่มองไม่เห็นยังกินที่
+     แล้วจะดันเอกสารลงไปหรือเกิดหน้าเปล่าท้ายเล่ม
+     ส่วนกล่องที่ครอบเอกสารอยู่ต้องปลดความสูงตายตัว/overflow/fixed ออกด้วย
+     ไม่งั้นหน้าที่สองเป็นต้นไปจะถูกกล่องแอปที่สูงเท่าจอตัดทิ้ง */
+  html:has(.print-target),
+  body:has(.print-target) {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body:has(.print-target) :has(.print-target) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  body:has(.print-target) > :not(:has(.print-target)),
+  body:has(.print-target) :has(.print-target) > :not(.print-target):not(:has(.print-target)) {
+    display: none !important;
+  }
+  /* PaperFormViewer ตั้งความสูงหลังย่อไว้ inline และย่อด้วย transform ต้องล้างทิ้ง */
+  .print-target {
+    height: auto !important;
+    transform: none !important;
+  }
+  /* fitTextboxes ตั้ง min-height ของแผ่นไว้แบบ inline ตอนแสดงบนจอ (วัดได้ 5059px
+     ทั้งที่เนื้อหาจบก่อนนั้น 11cm) กฎ min-height: 0 ด้านล่างสู้ inline ไม่ได้
+     พิมพ์ออกมาเลยได้หน้าเปล่าหนึ่งแผ่นท้ายเล่ม ต้อง !important ถึงจะชนะ */
+  .print-target .paper-page {
+    min-height: 0 !important;
+  }
+  /* จุดตัดหน้าตามต้นฉบับ Word ที่ printPaginate.ts ติดไว้ก่อนพิมพ์
+     ขอบล่างของแผ่นยาวต้องเป็น 0 ไม่งั้นช่องว่างท้ายเล่มล้นไปเป็นแผ่นเปล่า */
+  .print-target .gen-page {
+    padding-bottom: 0 !important;
+  }
+  .print-target [data-print-break] {
+    break-before: page;
+    page-break-before: always;
+  }
+  /* หัวแผ่นที่มีรูปลอยยื่นขึ้นไปเหนือย่อหน้า ต้องดันลงให้พ้น ไม่งั้นครึ่งบนของตราไปโผล่ท้ายแผ่นก่อน
+     ตั้งค่าเฉพาะบล็อกที่ต้องใช้ (--print-lead) บล็อกอื่นใช้ margin เดิมของตัวเอง */
+  .print-target [data-print-break][style*='--print-lead'] {
+    margin-top: var(--print-lead) !important;
+  }
+  .print-target [data-print-skip] {
+    display: none !important;
+  }
+  /* บรรทัดว่างที่หดให้หน้า Word ลงแผ่นเดียว (ความสูงคำนวณไว้ใน printPaginate.ts)
+     ตัวบรรทัดว่างมีช่องว่างหนึ่งตัวดันความสูงไว้ (::before) จึงต้องตัดส่วนเกินทิ้งด้วย */
+  .print-target [data-print-squeeze] {
+    height: var(--print-h) !important;
+    min-height: 0 !important;
+    overflow: hidden;
+  }
+  .gen-p {
+    orphans: 2;
+    widows: 2;
+  }
+
+  .paper-scroll { background: none; padding: 0; overflow: visible; }
+  .paper-zoom { transform: none; }
+  /* min-height ของแผ่นบังคับความสูงเท่ากระดาษ ถ้าคาไว้ตอนพิมพ์จะได้หน้าเปล่าท้ายเล่ม */
+  .paper-page { box-shadow: none; margin: 0; min-height: 0; overflow: visible; }
+  /* ห้ามตัดหน้ากลางกล่องลงนาม กลางแถวตาราง หรือกลางรูป */
+  .gen-textbox,
+  .gen-shape,
+  tr,
+  img { break-inside: avoid; page-break-inside: avoid; }
+  /* กล่องลงนามเป็น position:absolute ซึ่ง Chrome ไม่ยอมใช้ break-inside ด้วย
+     กฎบนจึงไม่มีผลกับมัน สิ่งที่ถูกตัดข้ามแผ่นจริงคือย่อหน้าที่ครอบกล่องไว้
+     (fitTextboxes ดันให้สูงเท่ากล่อง) ต้องห้ามตัดที่ย่อหน้านั้นแทน
+     ไม่งั้นกล่อง "เรียน คณบดี" ขาดครึ่ง ท่อนล่างหล่นไปอยู่อีกแผ่น (สวพ.09) */
+  .gen-page > :has(.gen-textbox),
+  .gen-page > :has(.gen-shape) {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  /* ย่อหน้าที่กันที่ไว้ให้กล่องลงนามท้ายหน้า (fitTextboxes) — ตอนพิมพ์ไม่ต้องกัน
+     เพราะหน้าถัดไปขึ้นแผ่นใหม่อยู่แล้ว เหมือนที่ Word ปล่อยให้กล่องถูกขอบล่างตัด
+     ถ้ากันไว้ จะเหลือที่ว่างเปล่าท้ายแผ่นหลายเซนติเมตรแล้วได้แผ่นเพิ่มมาฟรี ๆ
+     (ดู planPrint ใน printPaginate.ts ที่เป็นคนติดป้ายนี้) */
+  .print-target [data-print-loose] {
+    min-height: 0 !important;
+  }
+  /* ย่อหน้าในหน้าที่ล้น — หดระยะห่างบน-ล่างลงเท่าที่ต้องใช้ (planPrint คำนวณให้)
+     หดแค่ช่องว่าง ไม่แตะขนาดตัวหนังสือ เอกสารราชการจึงยังเป็นฟอนต์ขนาดเดิม */
+  .print-target [data-print-tight] {
+    margin-top: var(--print-mt) !important;
+    margin-bottom: var(--print-mb) !important;
+  }
+  /* กล่องที่ยื่นพ้นขอบล่างของแผ่น ตัดตรงขอบเหมือน Word — ถ้าไม่ตัด Chrome จะหั่น
+     กล่องเป็นสองท่อนแล้วก้นกล่องไปโผล่หัวแผ่นถัดไป ซึ่งต้นฉบับไม่มี */
+  .print-target .gen-textbox[data-print-clip] {
+    height: var(--print-clip-h) !important;
+    min-height: 0 !important;
+    overflow: hidden;
+  }
+  /* เส้นให้เขียนต้องพิมพ์ออกมาด้วย เหมือนจุดไข่ปลาในต้นฉบับ Word
+     เดิมกฎนี้ลบเส้นทิ้ง PDF เลยเหลือแต่คำลอย ๆ "ลงนาม" "วันที่" "(ภาษาไทย)"
+     ไม่มีที่ให้เซ็นหรือเขียน */
+  /* ใช้ลวดลายจุดชุดเดียวกับบนจอ ถ้าตอนพิมพ์ไปวาดด้วย border-dotted แทน
+     จุดจะคนละขนาดกับเส้นของพื้นที่เขียนยาว เห็นเป็นเส้นสองแบบใน PDF */
+  .paper-fill {
+    color: #000;
+    background-color: transparent;
+    background-image: var(--rule-line);
+    /* จุดต้องซ้ำทุกบรรทัดเหมือนบนจอ ช่องที่ข้อความยาวจะยืดลงหลายบรรทัด
+       ถ้าปูเป็นแถบเดียวสูงเท่าช่อง (100%) จุดจะเหลือแถวเดียวที่ก้นช่องใน PDF */
+    background-size: var(--dot-pitch) calc(var(--paper-line, 1.331) * 1em);
+    background-repeat: repeat;
+    background-position: left calc(-1 * var(--rule-baseline));
+    border-bottom: none !important;
+  }
+  /* ยกเว้นช่องที่เต็มช่องตาราง — ในต้นฉบับเป็นช่องตารางเปล่า ไม่มีจุดไข่ปลา
+     บนจอก็ไม่มีเส้น (ดู .gen-cell .paper-fill) ถ้าไม่ยกเว้นทุกช่องในตารางจะมีจุดโผล่ */
+  .gen-cell .paper-fill { background-image: none !important; }
+  /* แถวหัวบันทึกข้อความก็เหมือนกัน — เส้นมาจากรูปเส้นที่ Word วาดไว้ (.gen-rule)
+     ถ้าช่องกรอกวาดซ้ำจะได้เส้นสองชั้นเหลื่อมกันใน PDF */
+  .gen-p.has-rule .paper-fill { background-image: none !important; }
+  /* เส้นบรรทัดของช่องเขียนยาววาดด้วย background-image ซึ่ง Chrome ไม่พิมพ์
+     ถ้าผู้ใช้ไม่ได้ติ๊ก "กราฟิกพื้นหลัง" (ค่าตั้งต้นคือไม่ติ๊ก) จึงบังคับให้พิมพ์
+     และเอามุมลากขยายช่อง (◢) ออก เพราะเป็นของหน้าเว็บ ไม่ใช่ของเอกสาร */
+  .paper-fill,
+  .paper-area {
+    color: #000;
+    /* ต้อง !important เพราะกฎ resize: vertical บนจอประกาศไว้ทีหลังในไฟล์นี้ */
+    resize: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .paper-check .box { color: #000; }
+  .paper-meta .val,
+  .paper-meta .date-val,
+  .paper-meta .paper-fill { border-bottom-color: #000; }
+}
+
+/* สวพ.01: A4 ขอบ บน 1.75cm ล่าง 2.38cm ซ้าย 1.5cm ขวา 2cm ตามที่อ่านได้จากไฟล์ */
+.paper-page.sw01 {
+  padding: 1.75cm 2cm 2.38cm 1.5cm;
+}
+.paper-page.sw01 .paper-title { font-size: 20pt; margin: 0; }
+.paper-page.sw01 .paper-title.sub { font-size: 18pt; margin: 0 0 12pt; }
+
+/* หัวข้อ "ส่วนที่ N" ในต้นฉบับขีดเส้นใต้ */
+.paper-section {
+  font-weight: 700;
+  text-decoration: underline;
+  margin: 14pt 0 4pt;
+}
+.paper-h {
+  font-weight: 700;
+  margin: 8pt 0 2pt;
+}
+.paper-hint {
+  font-size: 14pt;
+  color: #333;
+  margin: 0 0 4pt;
+  line-height: 1.15;
+}
+.paper-indent { padding-left: 1cm; }
+.paper-indent2 { padding-left: 2cm; }
+
+.paper-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.3em;
+  margin: 3pt 0;
+}
+
+/* ช่องติ๊กแบบ Word (□) ไม่ใช้ checkbox ของเบราว์เซอร์ */
+.paper-check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45em;
+  margin: 1pt 0;
+  cursor: pointer;
+  line-height: 1.35;
+  font-size: 16pt;
+}
+.paper-check input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+.paper-check .box {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.72em;
+  height: 0.72em;
+  border: 1.2px solid #111;
+  box-sizing: border-box;
+  font-size: 0.72em;
+  line-height: 1;
+  color: #000;
+  margin-top: 0.12em;
+}
+.paper-check input:checked + .box::after { content: '✓'; }
+.paper-check input:focus-visible + .box { outline: 1px solid #333; outline-offset: 1px; }
+.paper-check.weblocal .box { border-color: #666; border-style: dashed; }
+
+/* พื้นที่เขียนยาว — เส้นบรรทัดเหมือนกระดาษว่างใน Word ไม่ใช่กล่อง dashed */
+.paper-area {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-size: 16pt;
+  line-height: 1.9;
+  color: #000;
+  background-color: transparent;
+  /* เส้นบรรทัดของพื้นที่เขียนเป็นจุดไข่ปลา ไม่ใช่เส้นทึบ
+     เพราะต้นฉบับ .docx พิมพ์จุดไข่ปลาไว้ทั้งบรรทัด (ย่อหน้าเป็นสตริง "…………")
+     และช่องกรอกบรรทัดเดียวข้าง ๆ ก็เป็นเส้นจุด ถ้าใช้เส้นทึบจะเห็นเส้นสองแบบปนกันทั้งหน้า
+     วาดด้วยกระเบื้องกว้าง 2px สูงหนึ่งบรรทัด จุดละ 1px เว้น 1px ให้ถี่เท่าเส้นจุดของช่องกรอกบรรทัดเดียว */
+  background-image: var(--rule-line);
+  background-size: var(--dot-pitch) 1.9em;
+  background-position: 0 calc(-1 * var(--rule-baseline));
+  background-attachment: local;
+  border: none;
+  border-radius: 0;
+  padding: 0 2px;
+  margin: 4pt 0 10pt;
+  resize: vertical;
+  min-height: 3.8em;
+  box-sizing: border-box;
+}
+/* ช่องหลายบรรทัดในหน้าที่สร้างจากไฟล์ ต้องใช้ขนาดฟอนต์กับระยะบรรทัดของย่อหน้านั้น
+   ไม่ใช่ค่าคงที่ 16pt/1.9 ของแบบฟอร์มที่เขียนมือ ไม่งั้นเส้นบรรทัดจะไม่ตรงกับรอบข้าง */
+.gen-p .paper-area {
+  display: block;
+  width: 100%;
+  font-size: inherit;
+  line-height: var(--paper-line, 1.331);
+  margin: 0;
+  padding: 0;
+  background-size: var(--dot-pitch) calc(var(--paper-line, 1.331) * 1em);
+  background-position: 0 calc(-1 * var(--rule-baseline));
+  background-image: var(--rule-line);
+}
+
+.paper-area:focus {
+  outline: none;
+  background-color: rgba(11, 87, 208, 0.04);
+}
+.paper-area.weblocal {
+  /* ช่องที่เขียนกลับลงไฟล์ Word ไม่ได้ ใช้จุดสีจางกว่าเพื่อให้เห็นว่าต่างจากช่องปกติ */
+  background-image: var(--rule-line-soft);
+}
+
+/* ช่องที่ยังเขียนกลับลงไฟล์ Word ไม่ได้ — เส้นประเทา ไม่เปลี่ยนสีตัวอักษร */
+.paper-fill.weblocal { background-image: var(--rule-line-soft); }
+
+/* ---- ใช้กับใบที่เป็นบันทึกข้อความหน้าเดียว (สวพ.02/07/09/11/12/13 ฯลฯ) ---- */
+
+/* หัว "บันทึกข้อความ" ต้นฉบับแต่ละใบตั้งขนาดไม่เท่ากัน 26pt บ้าง 29pt บ้าง */
+.paper-title.md { font-size: 26pt; }
+
+/* เครื่องหมายถูกที่วางในวงเล็บ ( ) ของต้นฉบับ ไม่ใช่กล่องติ๊กแบบเว็บทั่วไป */
+.paper-tick {
+  display: inline-block;
+  cursor: pointer;
+  line-height: 1;
+}
+/* วาดกล่องเอง ไม่ใช้ checkbox ของเบราว์เซอร์
+   เพราะของเบราว์เซอร์เล็กกว่าช่องใน Word มาก หน้าตาต่างกันทุกระบบปฏิบัติการ
+   และตอนสั่งพิมพ์บางตัวไม่แสดงเครื่องหมายถูกออกมาเลย */
+.paper-tick input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 0.8em;
+  height: 0.8em;
+  margin: 0 0.2em 0 0;
+  padding: 0;
+  border: 1px solid #000;
+  border-radius: 0;
+  background: #fff;
+  vertical-align: -0.04em;
+  position: relative;
+  cursor: pointer;
+  flex: none;
+}
+/* ต้นฉบับใช้วงกลมกับสี่เหลี่ยมคนละที่ ต้องแยกทรงให้ตรง */
+.paper-tick.circle input { border-radius: 50%; }
+.paper-tick input:checked::after {
+  content: '\2713';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -52%);
+  font-size: 1.05em;
+  line-height: 1;
+  color: #000;
+}
+.paper-tick input:focus-visible {
+  outline: 2px solid #0b57d0;
+  outline-offset: 1px;
+}
+/* ช่องที่เขียนกลับลงไฟล์ Word ไม่ได้ ต้องดูออกด้วยตาว่าต่างจากช่องปกติ */
+.paper-tick.weblocal input { border-color: #777; border-style: dashed; }
+
+/* บรรทัดตัวเลือก "( ) ๑. ..." ต้นฉบับเยื้องด้วยแท็บหนึ่งระยะ */
+.paper-choice {
+  margin: 2pt 0;
+  padding-left: 1.25cm;
+  line-height: 1.15;
+}
+.paper-choice .paper-fill { text-align: left; }
+
+/* บรรทัดต่อเนื่องของตัวเลือก ไม่มีวงเล็บนำ แต่ย่อหน้าเท่ากัน */
+.paper-choice.cont { padding-left: 1.9cm; }
+
+@media print {
+  .paper-tick input { border-color: #000; background: #fff; }
+}
+
+/* ---- หน้ากระดาษที่สร้างจากไฟล์ .docx ด้วยสคริปต์ gen_forms.py ----
+   ทุกค่าที่ต่างกันของแต่ละย่อหน้า (ขนาดฟอนต์ การจัดหน้า ระยะเยื้อง) ถูกเขียน
+   เป็น inline style ไว้ในไฟล์ .tsx แล้ว ตรงนี้จึงมีแต่ค่าตั้งต้นร่วมกัน */
+
+.gen-page {
+  line-height: var(--paper-line, 1.331);
+}
+
+/* ช่องว่างแคบ ๆ ระหว่างคำที่ถูกนับเป็นช่องกรอก (fitInline.ts ติดป้ายให้)
+   ไม่ขีดเส้นทั้งบนจอและตอนพิมพ์ ต้อง !important เพราะกฎพิมพ์บังคับเส้นจุดให้ทุกช่อง */
+.paper-fill.is-spacer {
+  border-bottom: none !important;
+  background: none !important;
+  pointer-events: none;
+}
+
+/* พื้นที่เขียนเนื้อหาหัวข้อ (ช่อง s000) — หลักการและเหตุผล วัตถุประสงค์ ฯลฯ
+   เนื้อหาพวกนี้ยาวหลายย่อหน้า ต้องยืดตามข้อความ ไม่ใช่เลื่อนอ่านในกล่องเล็ก ๆ
+   ตอนพิมพ์ก็จะได้ข้อความครบ ไม่ถูกกล่องตัดทิ้ง */
+.gen-section {
+  margin: 2pt 0 6pt;
+}
+.gen-section .paper-area {
+  field-sizing: content;
+}
+
+/* ช่องของหัวข้อที่กำลังกรอกอยู่ (ฟีเจอร์สโคปหัวข้อ — ดู FormTopics.tsx)
+
+   วงไว้ให้เห็นว่า "ตอนนี้ถึงข้อนี้" ใช้ box-shadow ไม่ใช่ border เพราะ border
+   จะดันความกว้างช่องจนบรรทัดเลื่อน (เหตุผลเดียวกับ .is-autofilling ใน chat.css) */
+.paper-page .is-scoped {
+  background-color: rgba(79, 188, 195, 0.14) !important;
+  box-shadow: 0 0 0 2px #4fbcc3;
+  border-radius: 3px;
+}
+/* ป้ายเล็ก ๆ ที่ย่อหน้าของช่องแรก บอกว่าอยู่ตรงนี้ — ไม่พิมพ์ออกมา
+   ติดที่ย่อหน้าเพราะ ::after ไม่เรนเดอร์บน <input>/<textarea>
+   เว้น margin ด้านบนให้ป้ายอยู่คนละชั้นกับหัวข้อก่อนหน้า กันบังตัวอักษร */
+.paper-page [data-scope-now] {
+  position: relative;
+  margin-top: 22px;
+}
+.paper-page [data-scope-now]::after {
+  content: attr(data-scope-now);
+  position: absolute;
+  left: 0;
+  top: -18px;
+  bottom: auto;
+  z-index: 2;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: #4fbcc3;
+  color: #08343a;
+  font: 600 10px system-ui, sans-serif !important;
+  line-height: 1.6;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ผู้ร่วมที่กำลังกรอกข้อนี้ — ป้ายขวาบนเอกสารแบบเรียลไทม์ */
+.paper-page [data-peer-now] {
+  position: relative;
+  margin-top: 22px;
+}
+.paper-page [data-peer-now]::before {
+  content: attr(data-peer-initial) ' · ' attr(data-peer-now);
+  position: absolute;
+  right: 0;
+  top: -18px;
+  z-index: 3;
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  background-color: var(--peer-color, #5a4a3d);
+  color: #fff;
+  font: 600 10px system-ui, sans-serif !important;
+  line-height: 1.6;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.65);
+}
+@media print {
+  .paper-page .is-scoped {
+    background-color: transparent !important;
+    box-shadow: none;
+  }
+  .paper-page [data-scope-now],
+  .paper-page [data-peer-now] {
+    margin-top: 0;
+  }
+  .paper-page [data-scope-now]::after,
+  .paper-page [data-peer-now]::before {
+    display: none;
+  }
+}
+
+/* จุดไข่ปลาในเอกสารที่ไม่ได้เป็นช่องกรอก (ส่วนใหญ่อยู่ในกล่องลงนาม)
+
+   วาดด้วยลายจุดชุดเดียวกับช่องกรอกและเส้นหัวบันทึก ไม่ปล่อยให้เป็นตัวอักษร
+   เพราะจุดที่เป็นตัวอักษรจะใหญ่-เล็กตามขนาดฟอนต์ของบรรทัดนั้น (วัดในกล่องลงนามใบเดียว
+   เจอทั้ง 18pt และ 14pt) พอวางข้างเส้นของช่องกรอกที่คงที่ จึงเห็นเป็นเส้นคนละขนาดในใบเดียว
+
+   ความกว้างมาจาก gen_forms.py คำนวณตามจำนวนจุดจริงในต้นฉบับ บรรทัดจึงตัดที่เดิม */
+.gen-dots {
+  display: inline-block;
+  /* ในกล่องลงนาม เนื้อในไม่ห่อบรรทัด (white-space: pre ตามที่ Word ทำ)
+     เส้นที่ต้นฉบับยาวเกินกรอบจึงทะลุขอบกล่องออกไป ตัดไม่ให้เกินความกว้างที่มี */
+  max-width: 100%;
+  /* สูงแค่เท่าเม็ดจุด ไม่ใช่เต็มบรรทัด — ถ้าสูงเท่าบรรทัดจะไปดันความสูงของบรรทัดที่มันอยู่
+     กล่องลงนามที่ต้นฉบับสูง 7.96cm เคยโตเป็น 9.45cm เพราะเหตุนี้ */
+  height: calc(var(--dot-size) * 2);
+  /* ก้นกล่องวางบนเส้นฐานตัวอักษรพอดี จุดจึงอยู่ระดับเดียวกับเส้นของช่องกรอก */
+  vertical-align: baseline;
+  background-image: var(--rule-line);
+  background-size: var(--dot-pitch) 100%;
+  background-repeat: repeat-x;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* เส้นของหัวบันทึกข้อความ ("ส่วนราชการ....โทร....", "ที่...วันที่...", "เรื่อง....")
+
+   ในไฟล์ Word เส้นพวกนี้ไม่ใช่จุดไข่ปลาที่เป็นตัวอักษร แต่เป็นรูปเส้นที่วาดทับไว้
+   ตำแหน่งกับความยาวจึงมาจากไฟล์ต้นฉบับตรง ๆ (inline style จาก gen_forms.py)
+   ลายจุดใช้ชุดเดียวกับเส้นของช่องกรอก จะได้ไม่เห็นเส้นสองแบบในใบเดียวกัน */
+.gen-rule {
+  position: absolute;
+  height: calc(var(--dot-size) * 2);
+  background-image: var(--rule-line);
+  background-size: var(--dot-pitch) 100%;
+  background-repeat: repeat-x;
+  /* เส้นเป็นของเอกสาร ห้ามบังการคลิกช่องกรอกที่วางทับอยู่ */
+  pointer-events: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.gen-rule.solid {
+  background-image: none;
+  border-top: 0.75pt solid var(--rule-color);
+  height: 0;
+}
+
+/* แถวที่ Word วาดเส้นไว้แล้ว ช่องกรอกห้ามวาดเส้นของตัวเองซ้ำ
+   ไม่งั้นได้เส้นสองชั้นเหลื่อมกันตรงหัวกระดาษ (เห็นชัดตอนพิมพ์เป็น PDF) */
+.gen-p.has-rule .paper-fill {
+  background-image: none;
+}
+/* ช่องที่กำลังพิมพ์อยู่ยังต้องเห็นว่าเคอร์เซอร์อยู่ช่องไหน — เน้นด้วยพื้นอ่อน
+   ไม่ใช้เส้นน้ำเงินเหมือนที่อื่น เพราะจะไปซ้อนกับเส้นของเอกสารพอดี */
+.gen-p.has-rule .paper-fill:focus {
+  background-image: none;
+  background-color: rgba(11, 87, 208, 0.1);
+}
+
+/* กล่องข้อความของ Word — กรอบลงนามท้ายหนังสือราชการทำด้วยของแบบนี้
+   ตำแหน่ง ขนาด เส้นขอบ และระยะขอบใน มาจากไฟล์ต้นฉบับทั้งหมด (inline style)
+   ข้อความข้างในเขียนกลับลงไฟล์ Word ไม่ได้ จึงแสดงเส้นประตามต้นฉบับไปตรง ๆ */
+.gen-textbox {
+  color: #000;
+  text-align: left;
+  /* กล่องข้อความเริ่มนับระยะเยื้องใหม่ ไม่สืบทอดจากย่อหน้าที่มันเกาะอยู่
+     ถ้าไม่ตัด ระยะเยื้อง 2.49cm ของย่อหน้าลงนามจะกินความกว้างกล่องไปหนึ่งในสาม
+     จนบรรทัด "เรียน ผู้อำนวยการสถาบันวิจัยและพัฒนา" ตกบรรทัด */
+  text-indent: 0;
+}
+.gen-textbox .gen-p {
+  /* Word ไม่ห่อบรรทัดในกล่อง แต่ตัดส่วนที่เกินขอบทิ้ง — เส้นประ 92 จุดที่ 18pt
+     กว้าง 9.5cm ในกล่อง 7.5cm ต้นฉบับจึงเห็นเส้นเดียวยาวจนสุดขอบ ไม่ใช่สองเส้น
+     ถ้าปล่อยให้ห่อ เนื้อในจะสูงเกินกล่องแล้วดันหน้ากระดาษยาวออกไปหลายเซนติเมตร */
+  white-space: pre;
+}
+
+/* ส่วนหัวกระดาษ (รหัสฟอร์ม "สวพ. 07") อยู่ในเขตขอบกระดาษ ไม่ใช่ในเนื้อหา
+   จึงวางแบบ absolute เทียบกับหน้ากระดาษ และไม่กินความสูงของเนื้อหา
+   ที่ว่างที่มันต้องใช้ถูกบวกเข้าไปในขอบบนตั้งแต่ตอนสร้างไฟล์แล้ว */
+.gen-page {
+  position: relative;
+  /* เอกสารทั้งใบเป็นแผ่นเดียวยาว ขอบล่างจึงมีจริงแค่ที่ท้ายเอกสาร ต้องกันที่ไว้
+     ไม่งั้นบรรทัดสุดท้าย (มักเป็น "ลงชื่อ ... คณบดี") จะไปติดขอบแผ่นสนิท
+     วัดแล้วเจอ 33 จาก 37 ใบ เหลือขอบล่าง 0cm
+     สมัยที่ยังแบ่งหน้าตาม Word ตรงนี้เคยตั้งเป็น 0 เพราะขอบล่างของทุกหน้า
+     ถูกความสูงขั้นต่ำของแผ่นครอบไว้อยู่แล้ว ซึ่งไม่จริงอีกต่อไปเมื่อมีแผ่นเดียว
+
+     บางใบตั้งขอบล่างไว้แค่ 0.5cm ซึ่งบนกระดาษจริงพอ แต่บนจอที่เลื่อนยาวรวดเดียว
+     ยังดูเหมือนตกขอบ จึงกันขั้นต่ำไว้ 1.5cm */
+  padding-bottom: max(var(--paper-mb, 2.54cm), 1.5cm);
+}
+.gen-head {
+  position: absolute;
+  left: var(--paper-ml);
+  right: var(--paper-mr);
+}
+
+/* รูปลอยที่ Word สั่งให้อยู่หลังข้อความ (ตราครุฑ) วางแบบ absolute จึงถูกวาดทับ
+   ข้อความของย่อหน้าถัดไปเสมอ ไม่ว่าจะสั่ง zIndex เท่าไรก็ตาม เพราะย่อหน้าอื่น
+   ไม่ได้อยู่ในชั้นซ้อนเดียวกัน
+   ทำให้ทุกบล็อกในหน้าเป็น positioned เหมือนกัน ลำดับการวาดจะได้เป็นลำดับใน DOM
+   ย่อหน้าที่มาทีหลังจึงทับตราครุฑแทนที่จะถูกตราครุฑทับ */
+/* รอยต่อระหว่างส่วนของเอกสาร — ตรงที่ต้นฉบับขึ้นหน้าใหม่
+   ตอนแบ่งหน้ารอยต่อหน้าคั่นให้เอง พอรวมเป็นแผ่นเดียวต้องเว้นระยะแทน
+   ไม่งั้นหน้าปกรายงานหรือหัวข้อใหม่จะไปติดท้ายส่วนก่อนจนอ่านแล้วอัด */
+.gen-page > [data-section-end='1'] {
+  margin-bottom: 2.2cm;
+}
+
+/* บนจอเอกสารเป็นแผ่นเดียวยาว — ช่องว่างที่ Word ใช้ดันขึ้นหน้าใหม่
+   กับบรรทัดกรอก/แถวตารางที่ยังไม่มีค่า ทำให้เนื้อหาห่างกันเหมือนมีหน้าเปล่าคั่น
+   หดเฉพาะตอนแสดงบนเว็บ พอมีข้อมูลช่องนั้นยืดกลับเอง
+   พิมพ์กับไฟล์ Word ที่ export ใช้ต้นฉบับตามเดิม ไม่โดนกฎชุดนี้ */
+@media screen {
+  .gen-page > [data-section-end='1'] {
+    margin-bottom: 0.4cm;
+  }
+  .gen-page > .gen-blank[data-section-end='1'] {
+    display: none;
+  }
+
+  /* บรรทัดว่างติดกันบนแผ่นยาว เหลืออันแรกพอเป็นระยะหายใจ */
+  .gen-page > .gen-blank + .gen-blank {
+    display: none;
+  }
+
+  /* บรรทัดกรอกว่างที่ต่อกัน (ช่องเขียนเนื้อหาหัวข้อ) เหลือบรรทัดแรกให้พิมพ์
+     พอพิมพ์บรรทัดแรก บรรทัดถัดไปจะโผล่เอง — อย่าไปยุบช่องที่อยู่บรรทัดเดียวกับป้ายกำกับ */
+  .gen-page > .gen-p:has(> .paper-fill.is-empty:only-child)
+    + .gen-p:has(> .paper-fill.is-empty:only-child) {
+    display: none;
+  }
+
+  /* แถวที่ยังไม่มีค่าที่ผู้ใช้กรอก — ป้ายตั้งต้นในช่องไม่นับ
+     เหลือแถวว่างแถวแรกหลังข้อมูลล่าสุด (data-row-keep) ให้พิมพ์ต่อ
+     หัวตารางกับแถวรวมไม่ยุบ ดู markEmptyRows.ts */
+  .gen-table tbody > tr[data-row='empty']:not([data-row-keep]) {
+    display: none;
+  }
+
+  /* พื้นที่เขียนยาวตอนยังว่าง หดเหลือประมาณสองบรรทัด พอมีข้อความ field-sizing ยืดเอง */
+  .paper-area.is-empty {
+    min-height: calc(var(--paper-line, 1.331) * 2em) !important;
+  }
+}
+
+.gen-page > p.gen-p,
+.gen-page > div.gen-p,
+.gen-page > table {
+  position: relative;
+}
+
+/* หน้าที่สองเป็นต้นไป Word กลืนระยะเว้นด้านบนของย่อหน้าแรกไปกับรอยต่อหน้า
+   (วัดจาก PDF: แบบเสนอชื่อผู้บริหาร หน้า 3 กับผลงานดีเด่น หน้า 2 เว้นเกินไป 3.3 ซม.)
+   หน้าแรกไม่ใช่แบบนั้น เพราะไม่ได้อยู่หลังรอยต่อหน้า จึงยกเว้นด้วย .gen-first */
+.gen-page:not(.gen-first) > *:first-child {
+  margin-top: 0 !important;
+}
+
+/* ห้ามตัดระยะเว้นด้านบนของย่อหน้าแรกในหน้าแรก — Word ใส่ให้จริง
+   วัดจาก PDF ของ Word แล้ว: ใบ สวพ.02 ขอบบน 2.50 เว้นบน 0.92
+   "บันทึกข้อความ" อยู่ที่เส้นฐาน 4.03 ซึ่งคือ 2.50 + 0.92 + ความสูงตัวอักษร
+   ถ้าตัดทิ้ง ข้อความทั้งหน้าจะสูงกว่าต้นฉบับ 0.77 ซม. แล้วตราครุฑจะทับ "ส่วนราชการ" */
+
+.gen-p {
+  margin: 0;
+  padding: 0;
+  /* ต้นฉบับใช้ช่องว่างกับแท็บจัดตำแหน่งจริง ถ้าปล่อยให้เบราว์เซอร์ยุบทิ้ง
+     ตำแหน่งข้อความจะเลื่อนไปทั้งหน้า */
+  white-space: pre-wrap;
+  /* ระยะแท็บมาตรฐานของ Word คือ 1.27cm ไม่ใช่ 8 ตัวอักษรแบบค่าตั้งต้นของเบราว์เซอร์ */
+  tab-size: 1.27cm;
+  line-height: inherit;
+}
+
+/* ย่อหน้าว่างในต้นฉบับคือระยะห่างจริง ต้องกินความสูงหนึ่งบรรทัดเหมือนกัน */
+.gen-blank {
+  min-height: 1em;
+}
+.gen-blank::before { content: '\00a0'; }
+
+.gen-table {
+  width: 100%;
+  max-width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #000;
+  margin: 2pt 0 6pt;
+  table-layout: fixed;
+  color: #000;
+  font-size: inherit;
+  box-sizing: border-box;
+}
+.gen-table col {
+  /* สัดส่วนคอลัมน์จาก tblGrid ของ Word (เป็น %) */
+}
+.gen-table td,
+.gen-table th {
+  border: 1px solid #000;
+  /* เว้นล่างมากกว่าบน เพราะช่องกรอกมีเส้นใต้อยู่ที่ฐานบรรทัดพอดี
+     ถ้าเว้นเท่ากัน เส้นใต้ของบรรทัดสุดท้ายจะไปทับเส้นขอบล่างของช่องตาราง
+     เห็นเป็นเส้นประโผล่ออกมานอกตาราง (สวพ.02 บรรทัด "วันที่..../..../....") */
+  padding: 1pt 3pt 3pt;
+  vertical-align: top;
+  color: #000;
+  /* อย่า hidden — จะตัดเส้นขอบและตัวอักษรที่ชิดขอบ */
+  overflow: visible;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-height: var(--paper-line, 1.331);
+  box-sizing: border-box;
+}
+.gen-table th {
+  font-weight: 700;
+  text-align: center;
+  background: #bdd6ee;
+  color: #000;
+  vertical-align: middle;
+}
+.gen-table td {
+  vertical-align: top;
+}
+/* ตารางที่ต้นฉบับใช้จัดหน้าเฉย ๆ ไม่มีเส้น
+   ห้ามใส่ width แบบ !important กลับมา — ตัวสร้างไฟล์กำหนดความกว้างจริงมาให้แล้ว
+   ตารางที่ Word ตั้งไว้แคบ (เช่นกรอบวางโลโก้) จะถูกยืดจนเนื้อในเลื่อนหลายเซนติเมตร */
+.gen-table.plain {
+  border: none;
+}
+.gen-table.plain td,
+.gen-table.plain th {
+  border: none;
+  background: transparent;
+  padding: 0 2pt;
+  overflow: visible;
+}
+
+.gen-table .gen-p { white-space: pre-wrap; color: #000; margin: 0; }
+.gen-table .paper-fill { color: #000; max-width: 100%; box-sizing: border-box; }
+
+/* ตารางซ้อนในช่อง — กว้างเต็มช่องแม่ ไม่ล้น */
+.gen-table .gen-table {
+  width: 100%;
+  margin: 2pt 0;
+}
+
+.paper-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10pt 0 0;
+  font-size: 16pt;
+  color: #000;
+  table-layout: auto;
+}
+.paper-table th,
+.paper-table td {
+  border: 1px solid #000;
+  padding: 3pt 6pt;
+  vertical-align: top;
+  color: #000;
+  overflow: visible;
+}
+.paper-table th {
+  font-weight: 700;
+  text-align: center;
+  background: #bdd6ee;
+  color: #000;
+  vertical-align: middle;
+}
+.paper-table .num { width: 3.2cm; text-align: center }
+
+/* ===== ปุ่มเพิ่ม/ลบแถวของตารางรายการ =====
+   เป็นเครื่องมือบนหน้าจอ ไม่ใช่ส่วนหนึ่งของเอกสาร จึงไม่ออกตอนพิมพ์ */
+.gen-table-tools {
+  margin: -4pt 0 8pt;
+}
+.gen-table-actions {
+  display: flex;
+  gap: 6px;
+}
+.gen-row-btn {
+  padding: 2px 10px;
+  border: 1px solid #c9c9d1;
+  background: #f4f4f6;
+  color: #40414f;
+  font-family: inherit;
+  font-size: 11pt;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.gen-row-btn:hover { border-color: #0b57d0; color: #0b57d0; }
+.gen-row-btn.is-remove:hover { border-color: #b42318; color: #b42318; }
+.gen-row-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media print {
+  .gen-table-tools { display: none !important; }
+}
+
+/* ช่องตารางที่ต้นฉบับเว้นว่างไว้ให้กรอก — ไม่มีจุดไข่ปลาให้ยึด
+   จึงให้ช่องกรอกกินเต็มความกว้างของช่องแทน */
+.gen-cell {
+  margin: 0;
+  min-height: 1.2em;
+}
+.gen-cell .paper-fill {
+  width: 100%;
+  border-bottom: none;
+  background: rgba(0, 0, 0, 0.02);
+  padding: 0 2px;
+  margin: 0;
+  /* ช่องในตารางไม่มีจุดไข่ปลา แต่ต้องยืดลงตามข้อความเหมือนกัน
+     ช่องตารางเดิมข้อความยาวแล้วหายไปทางซ้าย ต้องคลิกเข้าไปไล่อ่านทีละส่วน */
+  height: auto;
+  background-image: none;
+}
+.gen-cell .paper-fill:hover { background: rgba(0, 0, 0, 0.05); }
+.gen-cell .paper-fill:focus { background: rgba(11, 87, 208, 0.08); }
+@media print {
+  .gen-cell .paper-fill { background: none; }
+}
+
+/* การจัดขอบสองข้างของย่อหน้าที่มีช่องกรอก ถูกตัดออกตั้งแต่ตอนสร้างไฟล์
+   (ดู render_paragraph ใน gen_forms.py) ที่นี่จึงไม่ต้องมีกฎอะไร
+   ห้ามใส่ text-align แบบ !important กลับมา มันจะทับหน้าปกที่จัดกึ่งกลาง */
+
+/* รูปที่ใส่ลงช่องกรอก (แผนภาพขอบเขต ฯลฯ) */
+.paper-fill-image {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  margin: 4pt 0;
+  border: 1px dashed rgba(11, 87, 208, 0.35);
+  background: #f8fafc;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.paper-fill-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 9cm;
+  object-fit: contain;
+}
+.paper-fill-image:hover {
+  border-color: #0b57d0;
+  background: rgba(11, 87, 208, 0.06);
+}

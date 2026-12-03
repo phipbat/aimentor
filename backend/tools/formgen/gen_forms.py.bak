@@ -1,0 +1,845 @@
+"""สร้างหน้ากระดาษเว็บ (.tsx) จากไฟล์ .docx ของ สวพ. โดยอ่านค่าจริงจากไฟล์ทั้งหมด
+
+ทำไมต้องสร้างด้วยสคริปต์ ไม่เขียนมือ
+    เอกสารที่เหลือมี 28 ใบ รวมกว่าร้อยหน้า A4 การเขียนมือทุกใบนอกจากช้าแล้ว
+    ยังต้องกะความกว้างช่องกรอกเอาเองซึ่งไม่ตรงกับต้นฉบับ
+    สคริปต์นี้อ่านค่าจากไฟล์ .docx ตรง ๆ ทุกอย่าง — ขนาดกระดาษ ระยะขอบ
+    ขนาดฟอนต์ การจัดย่อหน้า ระยะเยื้อง ความกว้างของจุดไข่ปลา และโครงตาราง
+    ผลที่ได้จึงตรงกับต้นฉบับมากกว่าที่กะเอง
+
+ผลลัพธ์เป็นไฟล์ .tsx จริงในโปรเจกต์ แก้ต่อด้วยมือได้ ไม่ได้เรนเดอร์ตอนรัน
+"""
+
+import json
+import os
+import re
+import sys
+import unicodedata
+
+SP = os.path.join(r'C:\Users\phipb\OneDrive\Desktop\aimentor\backend\venv\Lib', 'site-packages')
+sys.path.insert(0, SP)
+sys.path.insert(0, r'C:\Users\phipb\OneDrive\Desktop\aimentor\backend')
+
+from docx import Document
+from docx.table import Table
+from docx.text.paragraph import Paragraph
+from docx_tools import iter_block_items
+from form_fields import BLANK_RE, CHECKBOX_RE, GAP_RE, detect_form_fields
+
+EMU_PER_CM = 360000
+
+
+# ---------------------------------------------------------------- ขนาดและระยะ
+
+def cm(value, default=None):
+    if value is None:
+        return default
+    return round(value / EMU_PER_CM, 3)
+
+
+def pt(value, default=None):
+    if value is None:
+        return default
+    return round(value / 12700, 1)
+
+
+# ความกว้างโดยประมาณของอักขระหนึ่งตัวเทียบกับขนาดฟอนต์ (TH SarabunPSK)
+CHAR_WIDTH = {'dot': 0.222, 'underscore': 0.5, 'space': 0.25}
+TAB_PT = 36.0          # แท็บมาตรฐานของ Word = 1.27cm
+MIN_FIELD_PT = 36.0    # ~1.27cm — อย่าขยายช่องสั้นเกินจริง ไม่งั้นบรรทัดเลื่อน
+MIN_DATE_PT = 115.0    # ช่องวันที่ท้ายหัวบันทึกข้อความ ต้องพอเขียน "20 สิงหาคม 2569"
+MAX_FIELD_CM = 15.0
+
+
+def field_width(placeholder: str, size_pt: float, floor: float = MIN_FIELD_PT) -> str:
+    """ความกว้างช่องกรอก คิดจากความยาวของจุดไข่ปลา/ช่องว่างจริงในต้นฉบับ"""
+    size = size_pt or 16.0
+    total = 0.0
+    dots = 0
+    for ch in placeholder:
+        if ch == '\t':
+            total += TAB_PT
+        elif ch in '._＿':
+            key = 'underscore' if ch in '_＿' else 'dot'
+            total += size * CHAR_WIDTH[key]
+            dots += 1
+        else:
+            total += size * CHAR_WIDTH['space']
+    # ขยายขั้นต่ำเฉพาะช่องที่ต้นฉบับยาวพอให้กรอกจริง ไม่ขยายช่องสั้นจนเพี้ยน layout
+    if dots >= 8 or (floor >= MIN_DATE_PT and total > 0):
+        total = max(total, floor)
+    elif total > 0:
+        total = max(total, min(floor, total * 1.15))
+    value = min(total / 28.35, MAX_FIELD_CM)
+    # ไม่ให้ช่องกรอกล้นความกว้างหน้ากระดาษ
+    content_w = float(_CTX.get('content_w_cm') or 16.0)
+    value = min(value, max(content_w - 0.3, 2.0))
+    return f'{value:.2f}cm'
+
+
+
+def num(value) -> str:
+    """เลขที่อ่านง่าย ตัดศูนย์ท้ายทิ้ง"""
+    return f'{round(float(value), 2):g}'
+
+
+# ---------------------------------------------------------------- อ่านโครงสร้าง
+
+ALIGN = {0: 'left', 1: 'center', 2: 'right', 3: 'justify'}
+
+# บริบทเอกสารตอน gen — ขนาดตัวอักษรหลัก / ระยะบรรทัดตั้งต้นจาก docDefaults
+_CTX = {
+    'body_pt': 16.0,
+    'line_mult': 1.0,
+    'space_after_pt': 0.0,
+    'content_w_cm': 16.0,
+}
+
+
+def read_doc_defaults(doc: Document) -> dict:
+    """อ่าน w:docDefaults จาก styles ของไฟล์ — ขนาดตัว / ระยะบรรทัด / หลังย่อหน้า"""
+    from docx.oxml.ns import qn
+    out = {'body_pt': 16.0, 'line_mult': 1.0, 'space_after_pt': 0.0}
+    try:
+        root = doc.styles.element
+        df = root.find(qn('w:docDefaults'))
+        if df is None:
+            return out
+        rPr = df.find(qn('w:rPrDefault'))
+        if rPr is not None:
+            r = rPr.find(qn('w:rPr'))
+            if r is not None:
+                sz = r.find(qn('w:sz'))
+                if sz is not None:
+                    out['body_pt'] = int(sz.get(qn('w:val'))) / 2
+        pPr = df.find(qn('w:pPrDefault'))
+        if pPr is not None:
+            p = pPr.find(qn('w:pPr'))
+            if p is not None:
+                sp = p.find(qn('w:spacing'))
+                if sp is not None:
+                    after = sp.get(qn('w:after'))
+                    if after is not None:
+                        out['space_after_pt'] = int(after) / 20  # twips → pt
+                    line = sp.get(qn('w:line'))
+                    rule = sp.get(qn('w:lineRule'))
+                    if line is not None and (rule is None or rule == 'auto'):
+                        out['line_mult'] = round(int(line) / 240.0, 3)
+    except Exception:
+        pass
+    return out
+
+
+def body_font_pt(doc: Document) -> float:
+    """ขนาดตัวอักษรที่ใช้บ่อยสุดในเอกสาร (มัก 16pt) — ใช้เป็นค่าตั้งต้นหน้ากระดาษ"""
+    from collections import Counter
+    counts = Counter()
+    for par in doc.paragraphs:
+        for run in par.runs:
+            if not (run.text or '').strip():
+                continue
+            if run.font.size is not None:
+                counts[round(run.font.size.pt, 1)] += 1
+    if counts:
+        return counts.most_common(1)[0][0]
+    return float(_CTX.get('body_pt') or 16.0)
+
+
+def style_chain(par: Paragraph):
+    """สไตล์ย่อหน้า → ฐาน → ฐานของฐาน (List Paragraph สืบทอด Normal เป็นต้น)"""
+    chain = []
+    style = par.style
+    seen = set()
+    while style is not None and id(style) not in seen:
+        seen.add(id(style))
+        chain.append(style)
+        try:
+            style = style.base_style
+        except Exception:
+            break
+    return chain
+
+
+def eff_pf(par: Paragraph, attr: str):
+    """ค่าจัดย่อหน้าที่ Word ใช้จริง — ตรงย่อหน้าก่อน แล้วค่อยไล่สไตล์"""
+    value = getattr(par.paragraph_format, attr, None)
+    if value is not None:
+        return value
+    for style in style_chain(par):
+        try:
+            value = getattr(style.paragraph_format, attr, None)
+        except Exception:
+            value = None
+        if value is not None:
+            return value
+    return None
+
+
+def eff_alignment(par: Paragraph):
+    align = par.alignment
+    if align is not None:
+        return align
+    for style in style_chain(par):
+        try:
+            align = style.paragraph_format.alignment
+        except Exception:
+            align = None
+        if align is not None:
+            return align
+    return None
+
+
+def xml_line_height(par: Paragraph):
+    """ระยะบรรทัดจาก w:spacing ใน XML โดยตรง (แม่นกว่า API ของ python-docx)"""
+    from docx.oxml.ns import qn
+    try:
+        pPr = par._p.pPr
+        if pPr is None:
+            return None
+        sp = pPr.find(qn('w:spacing'))
+        if sp is None:
+            return None
+        line = sp.get(qn('w:line'))
+        if line is None:
+            return None
+        rule = sp.get(qn('w:lineRule')) or 'auto'
+        line_i = int(line)
+        if rule == 'auto':
+            # 240 = single, 360 = 1.5, 480 = double
+            mult = round(line_i / 240.0, 3)
+            return '1' if mult == 1 else num(mult)
+        # exact / atLeast — ค่าเป็น twips (1/20 pt)
+        return f'{num(line_i / 20)}pt'
+    except Exception:
+        return None
+
+
+def xml_space_after_pt(par: Paragraph):
+    """space after จาก XML — แยก 0 ชัดเจนกับ 'ไม่มีค่า'"""
+    from docx.oxml.ns import qn
+    try:
+        pPr = par._p.pPr
+        if pPr is None:
+            return None
+        sp = pPr.find(qn('w:spacing'))
+        if sp is None or sp.get(qn('w:after')) is None:
+            return None
+        return int(sp.get(qn('w:after'))) / 20
+    except Exception:
+        return None
+
+
+def xml_space_before_pt(par: Paragraph):
+    from docx.oxml.ns import qn
+    try:
+        pPr = par._p.pPr
+        if pPr is None:
+            return None
+        sp = pPr.find(qn('w:spacing'))
+        if sp is None or sp.get(qn('w:before')) is None:
+            return None
+        return int(sp.get(qn('w:before'))) / 20
+    except Exception:
+        return None
+
+
+def para_style(par: Paragraph, look):
+    """สไตล์ของย่อหน้า รวมค่าที่สืบทอดจากสไตล์ Word (เยื้อง List Paragraph ฯลฯ)"""
+    style = {}
+
+    align = eff_alignment(par)
+    if align is not None:
+        name = ALIGN.get(int(align))
+        # THAI_JUSTIFY (7) กับ JUSTIFY ให้ผลเดียวกันบนเว็บ
+        if name is None and int(align) in (4, 5, 6, 7, 8, 9):
+            name = 'justify'
+        if name and name != 'left':
+            style['textAlign'] = name
+
+    first_len = eff_pf(par, 'first_line_indent')
+    left_len = eff_pf(par, 'left_indent')
+    right_len = eff_pf(par, 'right_indent')
+    first = cm(first_len.emu if first_len is not None else None)
+    left = cm(left_len.emu if left_len is not None else None)
+    right = cm(right_len.emu if right_len is not None else None)
+    if first:
+        style['textIndent'] = f'{num(first)}cm'
+    # ระยะเยื้องติดลบคือการล้ำออกนอกขอบ padding ติดลบใช้ไม่ได้ ต้องเป็น margin
+    if left:
+        style['marginLeft' if left < 0 else 'paddingLeft'] = f'{num(left)}cm'
+    if right:
+        style['marginRight' if right < 0 else 'paddingRight'] = f'{num(right)}cm'
+
+    before = xml_space_before_pt(par)
+    if before is None:
+        before_len = par.paragraph_format.space_before
+        before = pt(before_len.emu if before_len is not None else None)
+    after = xml_space_after_pt(par)
+    if after is None:
+        after_len = par.paragraph_format.space_after
+        if after_len is not None:
+            after = pt(after_len.emu)
+        elif not para_in_table(par):
+            # docDefaults เฉพาะย่อหน้านอกตาราง — ในตารางจะพองช่องเละ
+            after = float(_CTX.get('space_after_pt') or 0)
+        else:
+            after = 0
+    if before:
+        style['marginTop'] = f'{num(before)}pt'
+    if after:
+        style['marginBottom'] = f'{num(after)}pt'
+
+    # ระยะบรรทัด — อ่านจาก XML ก่อน ตรงกับ Word เป๊ะ (240=single)
+    lh = xml_line_height(par)
+    if lh is None:
+        # ในตาราง / ไม่มีค่า — ใช้ single ไม่ดึง Multiple 1.08 ของ Normal
+        if para_in_table(par):
+            lh = '1'
+        else:
+            line = par.paragraph_format.line_spacing
+            rule = par.paragraph_format.line_spacing_rule
+            if line is not None:
+                try:
+                    rule_i = int(rule) if rule is not None else None
+                except Exception:
+                    rule_i = None
+                if rule_i == 1:
+                    lh = '1.5'
+                elif rule_i == 5:
+                    lh = num(float(line))
+                elif rule_i in (2, 3, 4):
+                    try:
+                        lh = f'{num(line.pt)}pt'
+                    except Exception:
+                        lh = num(float(line))
+                else:
+                    lh = '1'
+            else:
+                mult = float(_CTX.get('line_mult') or 1)
+                lh = '1' if abs(mult - 1) < 0.02 else num(mult)
+    if lh:
+        style['lineHeight'] = lh
+
+    style.update(look_style(look))
+    return style
+
+
+def run_font_size_pt(run, par) -> float | None:
+    """ขนาดตัวอักษรของ run — อ่านจาก w:sz ใน XML เท่านั้น
+
+    ห้ามใช้ run.font.size ของ python-docx เพราะมันสืบทอด Normal 11pt
+    มาทั้งที่ต้นฉบับไม่ได้ตั้งขนาด ทำให้ตัวเลขในตารางกลายเป็น 11pt แทน 16pt
+    """
+    from docx.oxml.ns import qn
+    try:
+        rPr = run._r.rPr
+        if rPr is not None:
+            vals = []
+            for tag in ('w:sz', 'w:szCs'):
+                el = rPr.find(qn(tag))
+                if el is not None:
+                    vals.append(int(el.get(qn('w:val'))) / 2)
+            if vals:
+                return round(max(vals), 1)
+    except Exception:
+        pass
+    # นอกตาราง: ใช้ขนาดเนื้อหาหลัก (16pt) — ห้ามดึง Normal 11pt
+    # ในตาราง: ถ้าไม่มี sz ใน XML ให้ใช้สไตล์ (Normal 11pt) ตามที่ Word แสดงจริง
+    if para_in_table(par):
+        for style in style_chain(par):
+            if style.font.size is not None:
+                return round(style.font.size.pt, 1)
+    else:
+        for style in style_chain(par):
+            name = (style.name or '')
+            if name == 'Normal':
+                continue
+            if style.font.size is not None:
+                return round(style.font.size.pt, 1)
+    return float(_CTX.get('body_pt') or 16.0)
+
+
+def para_in_table(par: Paragraph) -> bool:
+    el = par._p.getparent()
+    while el is not None:
+        tag = el.tag if isinstance(el.tag, str) else ''
+        if tag.endswith('}tc'):
+            return True
+        el = el.getparent()
+    return False
+
+
+def run_look(run, par):
+    """หน้าตาของ run หนึ่งตัว — ขนาด หนา เอียง ขีดเส้นใต้"""
+    size = run_font_size_pt(run, par)
+    bold = run.bold
+    if bold is None:
+        for style in style_chain(par):
+            if style.font.bold is not None:
+                bold = style.font.bold
+                break
+    italic = run.italic
+    if italic is None:
+        for style in style_chain(par):
+            if style.font.italic is not None:
+                italic = style.font.italic
+                break
+    underline = run.underline
+    return (size, bool(bold), bool(italic), bool(underline))
+
+
+def look_style(look) -> dict:
+    size, bold, italic, underline = look
+    style = {}
+    if size:
+        style['fontSize'] = f'{num(size)}pt'
+    if bold:
+        style['fontWeight'] = 700
+    if italic:
+        style['fontStyle'] = 'italic'
+    if underline:
+        style['textDecoration'] = 'underline'
+    return style
+
+
+def run_map(par: Paragraph):
+    """ช่วงตัวอักษรของแต่ละ run กับหน้าตาของมัน และหน้าตาที่ใช้มากที่สุด
+
+    ต้องดูเป็น run ไม่ใช่ทั้งย่อหน้า เพราะแบบฟอร์มราชการชอบพิมพ์หัวข้อตัวหนา
+    แล้วต่อด้วยเนื้อความตัวธรรมดาในย่อหน้าเดียวกัน ถ้าเอาแค่ค่าของย่อหน้า
+    ตัวหนาจะหายไปทั้งหมด
+    """
+    spans, position, weight = [], 0, {}
+    for run in par.runs:
+        length = len(run.text)
+        if not length:
+            continue
+        look = run_look(run, par)
+        spans.append((position, position + length, look))
+        weight[look] = weight.get(look, 0) + len(run.text.strip())
+        position += length
+
+    if not weight:
+        return spans, (None, False, False, False)
+    dominant = max(weight.items(), key=lambda kv: (kv[1], kv[0][0] or 0))[0]
+    return spans, dominant
+
+
+def look_at(spans, index, fallback):
+    for start, end, look in spans:
+        if start <= index < end:
+            return look
+    return fallback
+
+
+# ---------------------------------------------------------------- แปลงเป็น JSX
+
+ESCAPES = {'\\': '\\\\', "'": "\\'", '\n': '\\n', '\r': ''}
+
+
+def js_string(text: str) -> str:
+    out = []
+    for ch in text:
+        if ch in ESCAPES:
+            out.append(ESCAPES[ch])
+        elif ch == '\t':
+            out.append('\\t')
+        elif unicodedata.category(ch) == 'Co':
+            # อักขระ Private Use Area ของฟอนต์ Wingdings แสดงบนเว็บไม่ได้
+            out.append('\\u2610')
+        else:
+            out.append(ch)
+    return "'" + ''.join(out) + "'"
+
+
+def style_literal(style: dict) -> str:
+    if not style:
+        return ''
+    parts = []
+    for key, value in style.items():
+        parts.append(f'{key}: {value!r}' if isinstance(value, str) else f'{key}: {value}')
+    return '{{ ' + ', '.join(parts) + ' }}'
+
+
+def is_standalone_mark(text: str, start: int, end: int) -> bool:
+    """ติ๊กที่อยู่กลางคำไทย/ตัวอักษรต้องไม่กลายเป็นช่องกด
+    ไม่งั้นคำว่า "ประจำปีงบประมาณ" จะถูกหั่นเป็น "ประจำป" + ช่องติ๊ก + "งบประมาณ"
+    """
+    before = text[start - 1] if start > 0 else ' '
+    after = text[end] if end < len(text) else ' '
+
+    def wordy(ch: str) -> bool:
+        if ch.isalnum():
+            return True
+        # อักษรไทย + สระ/วรรณยุกต์
+        return '\u0e00' <= ch <= '\u0e7f'
+
+    return not (wordy(before) and wordy(after))
+
+
+def render_paragraph(par: Paragraph, index: int, fields_by_par: dict, indent: str) -> str:
+    """ย่อหน้าหนึ่งย่อหน้า พร้อมช่องกรอกที่อยู่ในย่อหน้านั้น"""
+    text = par.text
+    spans, dominant = run_map(par)
+    style = para_style(par, dominant)
+
+    if not text.strip():
+        # ย่อหน้าว่างในต้นฉบับคือระยะห่างจริง ต้องเก็บไว้ ไม่งั้นตำแหน่งเลื่อนทั้งหน้า
+        attrs = ' style=' + style_literal(style) if style else ''
+        return f'{indent}<p className="gen-p gen-blank"{attrs} />'
+
+    marks = []
+    for field in fields_by_par.get(index, []):
+        pattern = GAP_RE if field['id'][0] in 'gt' else BLANK_RE
+        matches = list(pattern.finditer(text))
+        if field['occurrence'] < len(matches):
+            marks.append((matches[field['occurrence']].span(), field['id'], field['placeholder']))
+
+    # ช่องติ๊กในต้นฉบับเป็นตัวอักษรเฉย ๆ กดไม่ได้ ทำให้กดได้บนเว็บ
+    # แต่เขียนกลับลงไฟล์ Word ไม่ได้ จึงใช้รหัส x_ ที่ระบบรู้ว่าเป็นช่องเฉพาะเว็บ
+    # รับเฉพาะตัวที่อยู่เดี่ยว ๆ ไม่แทรกกลางคำ
+    for order, box in enumerate(CHECKBOX_RE.finditer(text)):
+        if any(a <= box.start() < b for (a, b), _, _ in marks):
+            continue
+        if not is_standalone_mark(text, box.start(), box.end()):
+            continue
+        marks.append((box.span(), f'x_chk{index}_{order}', None))
+    marks.sort()
+
+    def emit_text(start_at, stop_at):
+        """ข้อความช่วงหนึ่ง ตัดตามขอบ run เพื่อไม่ให้ตัวหนา/ขนาดที่ต่างกันหายไป"""
+        out, cursor = [], start_at
+        while cursor < stop_at:
+            look = look_at(spans, cursor, dominant)
+            step = cursor + 1
+            while step < stop_at and look_at(spans, step, dominant) == look:
+                step += 1
+            piece = text[cursor:step]
+            # ทิ้งอักขระ PUA/ติ๊กที่แทรกกลางคำ — อย่าแสดง ☐ กลางหัวข้อ
+            cleaned = []
+            for i, ch in enumerate(piece):
+                abs_i = cursor + i
+                if CHECKBOX_RE.fullmatch(ch) and not is_standalone_mark(text, abs_i, abs_i + 1):
+                    continue
+                cleaned.append(ch)
+            piece = ''.join(cleaned)
+            if not piece:
+                cursor = step
+                continue
+            literal = '{' + js_string(piece) + '}'
+            extra = {k: v for k, v in look_style(look).items() if style.get(k) != v}
+            out.append(f'<span style={style_literal(extra)}>{literal}</span>' if extra else literal)
+            cursor = step
+        return ''.join(out)
+
+    pieces, last = [], 0
+    for (start_at, stop_at), fid, placeholder in marks:
+        if start_at < last:
+            continue
+        pieces.append(emit_text(last, start_at))
+        if placeholder is None:
+            pieces.append('{tick(%s)}' % js_string(fid))
+        else:
+            size = look_at(spans, start_at, dominant)[0]
+            # ช่องท้ายบรรทัด (t) คือช่องวันที่ ต้นฉบับเว้นไว้แค่ไม่กี่ตัว แต่ต้องเขียนวันที่เต็ม
+            floor = MIN_DATE_PT if fid[0] == 't' else MIN_FIELD_PT
+            width = field_width(placeholder, size, floor)
+            # ช่องยาว ๆ คือบรรทัดให้เขียนข้อความ ชิดซ้ายอ่านง่ายกว่าจัดกลาง
+            align = ", 'left'" if float(width[:-2]) >= 6 else ''
+            pieces.append("{fill(%s, '%s'%s)}" % (js_string(fid), width, align))
+        last = stop_at
+    pieces.append(emit_text(last, len(text)))
+
+    attrs = ' style=' + style_literal(style) if style else ''
+    return f'{indent}<p className="gen-p"{attrs}>{"".join(pieces)}</p>'
+
+
+def cell_fill_color(cell) -> str | None:
+    """สีพื้นหลังช่องจาก w:shd (เช่นหัวตาราง BDD6EE) — ไม่มีหรือ auto คืน None"""
+    try:
+        from docx.oxml.ns import qn
+        tcPr = cell._tc.tcPr
+        if tcPr is None:
+            return None
+        shd = tcPr.find(qn('w:shd'))
+        if shd is None:
+            return None
+        fill = shd.get(qn('w:fill'))
+        if not fill or fill.lower() in ('auto', 'ffffff'):
+            return None
+        return f'#{fill.lstrip("#")}'
+    except Exception:
+        return None
+
+
+def table_col_widths_cm(table: Table) -> list:
+    """ความกว้างคอลัมน์จาก tblGrid (หน่วย DXA → cm) — ใช้ล็อกสัดส่วนตารางให้ตรง Word
+
+    ถ้าผลรวมกว้างกว่าพื้นที่กระดาษ (ขอบซ้าย–ขวา) จะย่อสัดส่วนให้พอดีหน้า
+    ไม่งั้นตารางล้นขอบ / เส้นขาด / ดูเหมือนถูกตัดครึ่ง
+    """
+    from docx.oxml.ns import qn
+    try:
+        grid = table._tbl.tblGrid
+    except Exception:
+        return []
+    if grid is None:
+        return []
+    widths = []
+    for col in grid.gridCol_lst:
+        raw = col.get(qn('w:w'))
+        if raw is None:
+            continue
+        # DXA = 1/20 pt ; 1 cm ≈ 567 DXA
+        widths.append(int(raw) / 567.0)
+    if not widths:
+        return []
+    total = sum(widths)
+    content_w = float(_CTX.get('content_w_cm') or 16.0)
+    # เหลือนิดหน่อยกันเส้นขอบ / ความคลาดเคลื่อน
+    fit = max(content_w - 0.05, 1.0)
+    if total > fit:
+        scale = fit / total
+        widths = [w * scale for w in widths]
+    return [round(w, 3) for w in widths]
+
+
+def table_has_visible_borders(table: Table) -> bool:
+    """ตารางข้อมูลมีเส้นขอบหรือไม่ — อ่านจาก tblBorders / สไตล์ชื่อ Grid|Table"""
+    from docx.oxml.ns import qn
+    style_name = (table.style.name if table.style is not None else '') or ''
+    if 'Grid' in style_name or ('Table' in style_name and 'Normal' not in style_name):
+        return True
+    try:
+        tblPr = table._tbl.tblPr
+        if tblPr is None:
+            return False
+        borders = tblPr.find(qn('w:tblBorders'))
+        if borders is None:
+            return False
+        for edge in borders:
+            val = edge.get(qn('w:val'))
+            if val and val not in ('nil', 'none'):
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def render_table(table: Table, counter, fields_by_par: dict, indent: str) -> tuple:
+    """ตาราง พร้อมช่องที่ผสานกัน
+
+    counter ต้องเดินให้ตรงกับ _walk ของ form_fields เป๊ะ ๆ รวมช่องที่ผสาน
+    ซึ่ง python-docx คืนซ้ำมาหลายครั้ง ไม่งั้น paragraph_index จะชี้ผิดย่อหน้า
+
+    สำคัญ: ใช้ object ของ _tc เป็นคีย์ ไม่ใช้ id(_tc)
+    เพราะ id() ของอ็อบเจ็กต์ที่ถูก GC ไปแล้วอาจถูก recycle ทำให้ใส่ rowSpan ผิด
+    """
+    # ตารางที่ใช้จัดหน้าเฉย ๆ ไม่มีเส้นขอบ ต้องแยกจากตารางข้อมูลจริง
+    css = 'gen-table' if table_has_visible_borders(table) else 'gen-table plain'
+
+    col_widths = table_col_widths_cm(table)
+    table_attrs = ''
+    colgroup = []
+    if col_widths:
+        total = round(sum(col_widths), 3)
+        # ใช้ % ของความกว้างตาราง + width 100% ของพื้นที่หน้า — ไม่ล้นขอบ
+        table_attrs = (
+            " style={{ tableLayout: 'fixed', width: '100%', maxWidth: '100%' }}"
+        )
+        colgroup.append(f'{indent}  <colgroup>')
+        for w in col_widths:
+            pct = round(100.0 * w / total, 2) if total else 0
+            colgroup.append(f'{indent}    <col style={{{{ width: \'{num(pct)}%\' }}}} />')
+        colgroup.append(f'{indent}  </colgroup>')
+
+    lines = [f'{indent}<table className="{css}"{table_attrs}>']
+    lines.extend(colgroup)
+    lines.append(f'{indent}  <tbody>')
+    # เก็บอ้างอิง _tc ไว้ใน dict — ทั้งกัน GC และใช้เทียบตัวตนจริง
+    seen_rows = {}   # _tc -> [row index, ตำแหน่งบรรทัด <td> ใน lines, จำนวนแถว]
+
+    for r_index, row in enumerate(table.rows):
+        try:
+            cells = list(row.cells)
+        except (IndexError, ValueError):
+            continue
+
+        lines.append(f'{indent}    <tr>')
+        c_index = 0
+        while c_index < len(cells):
+            cell = cells[c_index]
+            span = 1
+            while c_index + span < len(cells) and cells[c_index + span]._tc is cell._tc:
+                span += 1
+
+            key = cell._tc
+            first_time = key not in seen_rows
+            if first_time:
+                seen_rows[key] = [r_index, len(lines), 1]
+            else:
+                seen_rows[key][2] += 1
+
+            inner = []
+            for block in iter_block_items(cell):
+                if isinstance(block, Paragraph):
+                    inner.append(render_paragraph(block, counter[0], fields_by_par, indent + '        '))
+                    counter[0] += 1
+                elif isinstance(block, Table):
+                    sub, counter = render_table(block, counter, fields_by_par, indent + '        ')
+                    inner.append(sub)
+
+            # ช่องที่ผสานแนวนอน python-docx คืนซ้ำ span ครั้ง ตัวนับต้องเดินตาม
+            for _ in range(span - 1):
+                for block in iter_block_items(cell):
+                    if isinstance(block, Paragraph):
+                        counter[0] += 1
+
+            if first_time:
+                attrs = []
+                if span > 1:
+                    attrs.append(f'colSpan={{{span}}}')
+                fill = cell_fill_color(cell)
+                # แถวแรกของตารางข้อมูล = หัวตาราง (แม้ Word ไม่ใส่สีพื้น)
+                # ตาราง plain ใช้จัดหน้า ไม่บังคับเป็น th
+                is_header = bool(fill) or (r_index == 0 and 'plain' not in css)
+                tag = 'th' if is_header else 'td'
+                cell_style = {}
+                if fill:
+                    cell_style['backgroundColor'] = f"'{fill}'"
+                if cell_style:
+                    inner_css = ', '.join(f'{k}: {v}' for k, v in cell_style.items())
+                    attrs.append(f'style={{{{ {inner_css} }}}}')
+                attr_s = (' ' + ' '.join(attrs)) if attrs else ''
+                lines.append(f'{indent}      <{tag}{attr_s}>')
+                lines.extend(inner or [f'{indent}        <p className="gen-p gen-blank" />'])
+                lines.append(f'{indent}      </{tag}>')
+                # จำแท็กไว้ตอนเติม rowSpan
+                seen_rows[key].append(tag)
+
+            c_index += span
+        lines.append(f'{indent}    </tr>')
+
+    # เติม rowSpan ให้ช่องที่ผสานแนวตั้งจริง ๆ เท่านั้น
+    for _, meta in seen_rows.items():
+        r_index, line_no, count = meta[0], meta[1], meta[2]
+        tag = meta[3] if len(meta) > 3 else 'td'
+        if count > 1 and f'<{tag}' in lines[line_no]:
+            lines[line_no] = lines[line_no].replace(f'<{tag}', f'<{tag} rowSpan={{{count}}}', 1)
+
+    lines.append(f'{indent}  </tbody>')
+    lines.append(f'{indent}</table>')
+    return '\n'.join(lines), counter
+
+
+# ---------------------------------------------------------------- ทั้งเอกสาร
+
+def walk_blocks(parent, counter, fields_by_par, indent, page_of, chunks):
+    """ไล่บล็อกระดับบนสุด แล้วตัดหน้าใหม่ตามที่ Word แบ่งจริง
+
+    ตารางทั้งก้อนอยู่หน้าเดียวกับย่อหน้าแรกของตาราง — ไม่ตัดกลางตาราง
+    (ถ้าตัดจะเหลือเส้นไม่ครบ / ดูเหมือนถูกผ่าครึ่ง)
+    """
+    for block in iter_block_items(parent):
+        if isinstance(block, Paragraph):
+            page = page_of(counter[0])
+            chunks.append((page, render_paragraph(block, counter[0], fields_by_par, indent)))
+            counter[0] += 1
+        elif isinstance(block, Table):
+            start = counter[0]
+            page = page_of(start)
+            body, counter = render_table(block, counter, fields_by_par, indent)
+            chunks.append((page, body))
+    return counter
+
+
+HEADER = '''import { fieldKit, pageStyle } from '../fields'
+import type { PaperFormProps } from '../types'
+
+/**
+ * %(title)s
+ *
+ * สร้างจากไฟล์ %(source)s ของ สวพ. โดยตรง
+ * กระดาษ %(paper)s ขอบ บน%(mt)s ขวา%(mr)s ล่าง%(mb)s ซ้าย%(ml)s
+ * ข้อความ ขนาดฟอนต์ ระยะเยื้อง และความกว้างช่องกรอกทุกค่าอ่านมาจากไฟล์ต้นฉบับ
+ *
+ * รหัสช่องกรอก f/g/t คือ id ที่ form_fields.py สแกนได้จากไฟล์เดียวกัน
+ * แก้ไขด้วยมือได้ แต่ห้ามเปลี่ยนรหัสช่อง ไม่งั้นค่าจะไปลงผิดตำแหน่งในไฟล์ Word
+ */
+const PAGE = pageStyle('%(w)s', '%(h)s', '%(mt)s', '%(mr)s', '%(mb)s', '%(ml)s', '%(fs)s')
+
+function %(name)s(props: PaperFormProps) {
+  const { %(kit)s } = fieldKit(props)
+
+  return (
+    <>
+'''
+
+FOOTER = '''    </>
+  )
+}
+
+export default %(name)s
+'''
+
+
+def generate(path: str, name: str, title: str, pagemap):
+    doc = Document(path)
+    section = doc.sections[0]
+
+    defaults = read_doc_defaults(doc)
+    body_pt = body_font_pt(doc)
+    # ถ้าในเอกสารมีตัว 16pt เป็นหลัก ให้ใช้ค่านั้น ไม่ใช่ docDefaults 11–12pt
+    _CTX['body_pt'] = body_pt
+    _CTX['line_mult'] = defaults['line_mult']
+    _CTX['space_after_pt'] = defaults['space_after_pt']
+    _CTX['content_w_cm'] = max(
+        cm(section.page_width.emu) - cm(section.left_margin.emu) - cm(section.right_margin.emu),
+        8.0,
+    )
+
+    fields = detect_form_fields(doc)
+    fields_by_par = {}
+    for f in fields:
+        fields_by_par.setdefault(f['paragraph_index'], []).append(f)
+
+    # Word บอกหน้าของแต่ละย่อหน้ามา ใช้ตัดหน้าให้ตรงกับตอนพิมพ์จริง
+    def page_of(index):
+        return pagemap[index] if index < len(pagemap) else (pagemap[-1] if pagemap else 1)
+
+    chunks = []
+    walk_blocks(doc, [0], fields_by_par, '        ', page_of, chunks)
+
+    while chunks and 'gen-blank' in chunks[-1][1] and '<table' not in chunks[-1][1]:
+        chunks.pop()
+
+    pages = []
+    current, page_no = [], None
+    for page, body in chunks:
+        if page_no is None:
+            page_no = page
+        if page != page_no:
+            pages.append(current)
+            current, page_no = [], page
+        current.append(body)
+    if current:
+        pages.append(current)
+
+    body_text = chr(10).join(b for _, b in chunks)
+    used = [k for k in ('fill', 'tick') if f'{k}(' in body_text]
+
+    head = HEADER % dict(
+        title=title, source=os.path.basename(path), name=name, kit=', '.join(used) or 'fill',
+        paper=f'{num(cm(section.page_width.emu))}x{num(cm(section.page_height.emu))}cm',
+        w=f'{num(cm(section.page_width.emu))}cm', h=f'{num(cm(section.page_height.emu))}cm',
+        mt=f'{num(cm(section.top_margin.emu))}cm', mr=f'{num(cm(section.right_margin.emu))}cm',
+        mb=f'{num(cm(section.bottom_margin.emu))}cm', ml=f'{num(cm(section.left_margin.emu))}cm',
+        fs=f'{num(body_pt)}pt')
+
+    body = []
+    for page in pages:
+        body.append('      <div className="paper-page gen-page" style={PAGE}>')
+        body.extend(page)
+        body.append('      </div>')
+
+    return head + '\n'.join(body) + '\n' + FOOTER % dict(name=name)

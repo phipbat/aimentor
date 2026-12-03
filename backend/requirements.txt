@@ -1,0 +1,34 @@
+# AI Mentor backend dependencies
+# ติดตั้ง:  venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# Web framework
+fastapi==0.136.3
+uvicorn==0.49.0
+python-multipart==0.0.32
+
+# Database
+SQLAlchemy==2.0.50
+PyMySQL==1.2.0
+# จำเป็นสำหรับ MySQL 8 ที่ใช้ caching_sha2_password เป็นค่าเริ่มต้น
+cryptography==48.0.0
+
+# Config
+python-dotenv==1.2.2
+
+# ระบบ login: เข้ารหัสรหัสผ่าน + ออก/ตรวจ token
+bcrypt==5.0.0
+PyJWT==2.12.1
+
+# เรียก OpenAI API
+httpx==0.28.1
+
+# อ่าน / แปลงเอกสาร
+pypdf==6.13.0
+python-docx==1.2.0
+mammoth==1.12.0
+lxml==6.1.1
+
+# แปลง .docx เป็น .pdf ผ่าน Microsoft Word (ใช้ได้เฉพาะเครื่องที่ติดตั้ง Word)
+# ถ้าเครื่องไม่มี Word ระบบจะสำรองไปใช้ LibreOffice แบบ headless ให้อัตโนมัติ
+docx2pdf==0.1.8
+pywin32==312
